@@ -28,7 +28,8 @@
     "Minimap",
     "UIParent",
     "Menu",
-    "SOUNDKIT"
+    "SOUNDKIT",
+    "RegisterStateDriver"
   ],
   "Lua.workspace.library": [
     "apps/addon/FlockSync",

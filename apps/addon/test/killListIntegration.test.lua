@@ -1,7 +1,7 @@
 local ui = assert(loadfile("apps/addon/test/helpers/ui.lua"))()
 local ns, guild, enemy, secret, player = {}, "Guild", true, nil, true
 function UnitGUID() return "Player-1-0001" end
-function UnitName() return "Enemy", nil end
+function UnitName() return "Enemy Name", nil end
 function GetUnitName(unit) return unit == "player" and "Creator Name-Realm" or "Enemy Name-Realm" end
 function GetNormalizedRealmName() return "Realm" end
 function GetRealmName() return "Realm" end
@@ -21,7 +21,7 @@ local menus = {}
 Menu = { ModifyMenu = function(tag, callback)
     menus[tag] = callback
 end }
-for _, name in ipairs({ "Config", "Ruleset", "RealmMigration", "Core", "KillListText", "KillListAuthority", "KillList", "KillListActions", "KillObservations", "UIList",
+for _, name in ipairs({ "Config", "Ruleset", "RealmMigration", "Core", "KillListText", "KillListAuthority", "KillList", "KillListActions", "KillObservations", "KillPersonal", "UIList",
     "UITabs", "UISettings", "UIKillEditor", "UIKillList", "UIKillHistory", "UIOptions", "UI", "Slash", "KillListEntryPoints" }) do
     assert(loadfile("apps/addon/FlockSync/" .. name .. ".lua"))("FlockSync", ns)
 end

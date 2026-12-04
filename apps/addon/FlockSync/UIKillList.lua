@@ -55,7 +55,7 @@ function ns.BuildKillPanel(parent)
     local status = ns.AddPanelText(panel, "GameFontHighlightSmall", 400)
     status:SetPoint("BOTTOMLEFT", 20, 14)
     local list = ns.CreateScrollList(panel, {
-        top = -80, bottom = 40, rowHeight = 115, rowCount = 2,
+        top = -80, bottom = 40, rowHeight = 135, rowCount = 2,
         createRow = function(host)
             local row = CreateFrame("Frame", nil, host)
             row.name = ns.AddPanelText(row, "GameFontNormal", 280)
@@ -73,6 +73,8 @@ function ns.BuildKillPanel(parent)
             row.publish:SetPoint("TOPRIGHT", 0, -54)
             row.seen = ns.AddPanelText(row, "GameFontDisableSmall", 280)
             row.seen:SetPoint("TOPLEFT", 0, -77)
+            row.record = ns.AddPanelText(row, "GameFontHighlightSmall", 280)
+            row.record:SetPoint("TOPLEFT", 0, -110)
             row.history = ns.AddPanelButton(row, "History", 78, function() ns.OpenKillHistory(row.item) end)
             row.history:SetPoint("TOPRIGHT", 0, -81)
             return row
@@ -90,6 +92,7 @@ function ns.BuildKillPanel(parent)
             row.seen:SetText(seen and ("Seen: " .. ns.KillDisplayText(seen.zone) .. "\n"
                 .. date("%m-%d-%Y %H:%M", seen.timestamp)) or "Not seen locally or reported yet")
             row.history:SetShown(ns.GetKillState().historyEnabled)
+            row.record:SetText(ns.KillPersonalText(item.entry))
         end,
     })
     function panel.Refresh()

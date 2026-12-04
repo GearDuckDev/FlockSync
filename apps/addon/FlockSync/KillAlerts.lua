@@ -3,7 +3,7 @@ local addonName, ns = ...
 local lastAlert, popup, icons, plates = {}, nil, {}, {}
 local function createPopup()
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    frame:SetSize(360, 76)
+    frame:SetSize(360, 100)
     frame:SetPoint("TOP", UIParent, "TOP", 0, -180)
     frame:SetFrameStrata("DIALOG")
     frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -13,6 +13,8 @@ local function createPopup()
     frame.title:SetPoint("TOPLEFT", 18, -12)
     frame.detail = ns.AddPanelText(frame, "GameFontHighlightSmall", 320)
     frame.detail:SetPoint("TOPLEFT", 18, -38)
+    frame.action = ns.AddPanelText(frame, "GameFontHighlightSmall", 320)
+    frame.action:SetPoint("TOPLEFT", 18, -76)
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT")
     close:SetScript("OnClick", function() frame:Hide() end)
@@ -21,8 +23,15 @@ local function createPopup()
         if key == "ESCAPE" then self:SetPropagateKeyboardInput(false); self:Hide()
         else self:SetPropagateKeyboardInput(true) end
     end)
+    frame:SetScript("OnHide", function() ns.SetKillPopupTarget(nil, false) end)
     frame:Hide()
     return frame
+end
+function ns.RefreshKillPopupTarget()
+    if not popup or not popup:IsShown() then ns.SetKillPopupTarget(nil, false); return end
+    local enabled = ns.SetKillPopupTarget(popup.target, true)
+    popup.action:SetText(enabled and "Click this box to target"
+        or "Click targeting unavailable until out of combat")
 end
 function ns.ShowKillAlert(target)
     local state, now = ns.GetKillState(), GetServerTime()
@@ -34,15 +43,17 @@ function ns.ShowKillAlert(target)
     if state.popupEnabled then
         popup = popup or createPopup()
         popup.title:SetText("Kill-list enemy identified")
-        popup.detail:SetText(ns.KillDisplayText(target.name) .. "\n" .. ns.KillDisplayText(ns.KillZone()))
+        popup.detail:SetText(ns.KillDisplayText(target.name) .. " - " .. ns.KillDisplayText(ns.KillZone())
+            .. "\n" .. ns.KillPersonalText(target))
         popup.target = target
         popup:Show()
+        ns.RefreshKillPopupTarget()
         popup.generation = (popup.generation or 0) + 1
         local generation = popup.generation
-        C_Timer.After(6, function() if popup.generation == generation then popup:Hide() end end)
+        C_Timer.After(12, function() if popup.generation == generation then popup:Hide() end end)
     end
     if state.soundEnabled then
-        if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then PlaySound(SOUNDKIT.RAID_WARNING, "Master")
+        if PlaySound then PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
         else print("FlockSync: Alert sound unavailable on this client; popup settings are independent.") end
     end
 end
@@ -53,7 +64,8 @@ function ns.UpdateKillSkull(unit, visible)
     local state = ns.GetKillState()
     local target = visible and ns.KillUnitTarget(unit)
     local allowed = ns.IsOnboarded() and state and state.enabled and state.skullEnabled and target
-        and ns.KillReadable(UnitIsEnemy("player", unit)) == true and ns.KillMatch(target.name, target.realm)
+        and ns.KillEnemyPlayer(unit) and ns.KillMatch(target.name, target.realm)
+        and (not UnitIsDeadOrGhost or ns.KillReadable(UnitIsDeadOrGhost(unit)) ~= true)
     local plate = allowed and C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if not plate then if icon then icon:Hide() end; return end
     if not icon then

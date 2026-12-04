@@ -5,24 +5,29 @@ local function readable(value)
     if issecretvalue and issecretvalue(value) then return nil end
     return value
 end
+function ns.KillEnemyPlayer(unit)
+    if readable(UnitIsPlayer(unit)) ~= true then return false end
+    if readable(UnitIsEnemy("player", unit)) == true then return true end
+    if UnitCanAttack and readable(UnitCanAttack("player", unit)) == true then return true end
+    if UnitFactionGroup then
+        local own, other = readable(UnitFactionGroup("player")), readable(UnitFactionGroup(unit))
+        return type(own) == "string" and type(other) == "string"
+            and own ~= "Neutral" and other ~= "Neutral" and own ~= other
+    end
+    return false
+end
 function ns.KillUnitTarget(unit)
     if type(unit) ~= "string" or not readable(UnitIsPlayer(unit)) then return nil end
-    local enemy = readable(UnitIsEnemy("player", unit))
-    if enemy == nil or (not enemy and not ns.KillListAllowFriendlyTesting) then return nil end
+    if not ns.KillEnemyPlayer(unit) and not ns.KillListAllowFriendlyTesting then return nil end
     local name, realm = UnitName(unit)
-    if issecretvalue and (issecretvalue(name) or issecretvalue(realm)) then return nil end
+    name, realm = readable(name), readable(realm)
     if type(name) ~= "string" or name == "" then return nil end
+    name = name:match("^([^%-]+)") or name
     local full = readable(GetUnitName and GetUnitName(unit, true))
-    if type(full) == "string" then
-        local normalized = type(realm) == "string" and realm ~= "" and realm:gsub("%s", "")
-            or (GetNormalizedRealmName and readable(GetNormalizedRealmName()))
-        local suffix = type(normalized) == "string" and normalized ~= "" and ("-" .. normalized)
-        name = suffix and full:sub(-#suffix) == suffix and full:sub(1, -#suffix - 1) or full
-    end
     local server = ns.GuidServerId(readable(UnitGUID and UnitGUID(unit)))
     if not server and (type(realm) ~= "string" or realm == "") then server = ns.GetPlayerRealm() end
     if not server then return nil end
-    return { name = name, realm = server }
+    return { name = name, realm = server, targetName = type(full) == "string" and full ~= "" and full or name }
 end
 function ns.KillSlash(message)
     local command, name = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")

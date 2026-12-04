@@ -2,7 +2,7 @@ local ui = assert(loadfile("apps/addon/test/helpers/ui.lua"))()
 local ns, now, guid, broadcasts, option = {}, 100, "Player-1-0001", 0, nil
 function UnitGUID() return guid end
 function GetUnitName() return "Player Name-Realm" end
-function UnitName() return "Player", nil end
+function UnitName() return "Player Name", nil end
 function GetNormalizedRealmName() return "Realm" end
 function GetRealmName() return "Realm" end
 function UnitIsPlayer() return true end

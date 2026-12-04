@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: FlockSync
 ## Author: GearDuckDev
-## Version: 1.2.1
+## Version: 1.3.0
 ## SavedVariables: FlockSyncDB
 
 Config.lua
@@ -57,6 +57,10 @@ KillListEntryPoints.lua
 KillObservations.lua
 KillObservationSync.lua
 KillDetection.lua
+KillPersonal.lua
+UIKillResults.lua
+KillEncounters.lua
+KillTargetButton.lua
 KillAlerts.lua
 KillBattles.lua
 Events.lua

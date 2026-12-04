@@ -31,6 +31,7 @@ function ns.RecordKillPartyEvent(actorGuid, victimGuid)
     if type(actorGuid) ~= "string" or type(victimGuid) ~= "string" then return end
     local target, actor = ns.KillObservedGuid(victimGuid), participant(actorGuid)
     if not target or not actor or not ns.KillMatch(target.name, target.realm) then return end
+    if actorGuid == ns.KillReadable(UnitGUID("player")) then ns.KillPersonalResult(target, "KILL") end
     ns.RecordKillObservation("KILL", target, {
         actorGuid = actorGuid, actor = actor, victimGuid = victimGuid, victim = target.name
     })
@@ -61,12 +62,17 @@ function ns.RecordKillDeathRecap(previousId, diedAt)
                 and type(overkill) == "number" and overkill >= 0 and not hidden
                 and victimGuid == ns.KillReadable(UnitGUID("player")) and type(actorGuid) == "string" then
                 local target = ns.KillObservedGuid(actorGuid)
-                if target and ns.KillMatch(target.name, target.realm) then
+                if target then
                     lastRecap = id
-                    ns.RecordKillObservation("DEATH", target, {
-                        actorGuid = actorGuid, actor = target.name,
-                        victimGuid = victimGuid, victim = ns.GetPlayerFullName()
-                    }, math.floor(stamp))
+                    if ns.KillMatch(target.name, target.realm) then
+                        ns.KillPersonalResult(target, "DEATH", math.floor(stamp))
+                        ns.RecordKillObservation("DEATH", target, {
+                            actorGuid = actorGuid, actor = target.name,
+                            victimGuid = victimGuid, victim = ns.GetPlayerFullName()
+                        }, math.floor(stamp))
+                    else
+                        ns.ShowKillResultPrompt("DEATH", { target }, true, math.floor(stamp))
+                    end
                     return true
                 end
             end
@@ -85,11 +91,13 @@ frame:SetScript("OnEvent", function(_, event, actorGuid, victimGuid)
     elseif event == "PLAYER_DEAD" then
         deathGeneration = deathGeneration + 1
         local generation, previous, diedAt = deathGeneration, lastRecap, GetServerTime()
+        local candidates = ns.KillDeathCandidates()
         C_Timer.After(1, function()
             if generation ~= deathGeneration or ns.RecordKillDeathRecap(previous, diedAt) then return end
             C_Timer.After(2, function()
                 if generation == deathGeneration and not ns.RecordKillDeathRecap(previous, diedAt) then
-                    print("FlockSync: No readable, fresh killing-blow evidence for a listed enemy; death not attributed.")
+                    if #candidates > 0 then ns.ShowKillResultPrompt("DEATH", candidates, false, diedAt)
+                    else print("FlockSync: No readable killing-blow evidence or recent PvP opponent; death not attributed.") end
                 end
             end)
         end)

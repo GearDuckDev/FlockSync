@@ -135,13 +135,35 @@ is not shown as a separate field; saved realm identity remains internal.
   reasons, or remove them. Use the website **Kill List** tab to search existing
   entries and make changes; collector sync returns website changes to the game.
   Refresh after conflicts before retrying.
-- Readable enemy players are detected on target, mouseover, focus and nameplate
-  events, not periodic scans. Popup and sound default on after opt-in and have
+- Readable enemy players are detected on target, mouseover, focus, group-target
+  and nameplate events, including late name/faction updates. Login/zone changes
+  check existing units; no periodic scan or combat-log access is used.
+  Cross-realm names stay separate from the GUID's server ID. Popup and sound default on after opt-in and have
   separate settings, with a 60-second cooldown per target. Remote reports
   update last-seen data but never trigger local nearby alerts. Nothing can
-  detect players the client does not expose.
-- Optional nameplate skulls are local overlays, default off. They are not raid
-  marks and never target players or invoke protected marking APIs.
+  detect players the client does not expose; enable enemy nameplates for nearby
+  detection without first targeting or mousing over someone.
+- Alerts last 12 seconds and can be clicked to target the displayed player's
+  full name outside combat. WoW forbids configuring a new secure target button
+  in combat, so click targeting is hidden during combat; popup/sound still work.
+  It rearms after combat only if the alert is still visible, never for a stale target.
+- Nameplate skulls are automatic local overlays for listed enemies, default on
+  for new settings. Existing choices are preserved: enable **Local-only
+  nameplate skull** in `/fs killoptions` if it was previously off. These are not
+  raid marks, are visible only to you, and never invoke protected marking APIs.
+- Every listed enemy has a personal win/loss total and win percentage in the
+  list and alert. Records are separate per character, survive reloads, and never
+  sync to guildmates or the server. Your own verified killing blows and fresh,
+  explicit fatal death recaps count automatically; a party member's killing
+  blow does not count as your win. No old shared history is imported into totals.
+  Existing guild battle-history reporting remains separate and follows its setting.
+- If an engaged listed enemy dies without proven credit, confirm the win or
+  choose **Skip / not sure**. Outside battlegrounds/arenas, a readable unlisted
+  killer prompts before adding them to your personal list and recording a loss.
+  With no fresh fatal recap, select a recent engaged opponent only if you know
+  they killed you. Uncertain confirmations are private, never shared evidence.
+  No recent readable PvP opponent means no attribution or prompt; NPC deaths are
+  not guessed from nearby players. Enable your personal list to accept new killers.
 - Each entry shows its latest reported zone/time (`MM-DD-YYYY HH:MM`, local
   timezone) and a History button. Hide history independently from reporting.
   Turn off **Share sightings and battles** to keep new reports character-local;
@@ -151,7 +173,7 @@ is not shown as a separate field; saved realm identity remains internal.
 - Battle attribution uses readable `PARTY_KILL` participant GUIDs or your own
   fresh death recap with explicit fatal damage and readable identities.
   Unreadable/secret data, nonfatal hits, stale recaps, unknown enemies and
-  ambiguous killers are skipped, never guessed. Pet kills without a readable
+  ambiguous killers never create shared battle reports. Pet kills without a readable
   party/guild player identity and deaths without sufficient evidence are not
   attributed. Client-specific event/recap support requires game acceptance.
 - Published sightings and verified battles travel through the same bounded

@@ -9,29 +9,26 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.2.0` (packaged; publish after acceptance) |
-| Desktop | `1.1.0` (updated) |
-| API + web / server | `1.1.1` (updated) |
-| Main addon | `1.2.1` (updated) |
+| Combined GitHub tag | `v1.3.0` (packaged; not yet published) |
+| Desktop | `1.1.0` (unchanged) |
+| API + web / server | `1.1.1` (unchanged) |
+| Main addon | `1.3.0` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
 | Shared types | `1.1.0` (unchanged) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Characters use numeric server IDs from player GUIDs, avoiding blank Forever
-  realm names. The web UI presents these as "Server <id>".
-- Addon SavedVariables and API database migrations convert legacy realm names
-  where a label maps to one server. Guilds are matched by name, so connected
-  realms (one guild across several server IDs) need no configuration; label
-  kill targets match by name on any server, and ambiguous labels remain
-  informational.
-- Desktop automatically updates an existing, non-linked `FlockSync_AppHelper`
-  folder from the official release bundle after verifying GitHub's SHA-256
-  asset digest, waiting until WoW is closed. The main addon is left to
-  CurseForge/manual updates.
-- The previous combined release is `v1.1.3`. The complete `v1.2.0` bundle is
-  built with `.\scripts\package-release.ps1 -ReleaseVersion 1.2.0`.
+- Kill-list enemies are detected from visible enemy nameplates, target, focus,
+  mouseover, target-of-target and group targets, including cross-server names.
+  Only listed enemies alert: a popup (click to target out of combat), a sound
+  and a local nameplate skull, now on by default.
+- Outside battlegrounds/arenas, a PvP death offers to add the killer to the
+  personal kill list.
+- Personal win/loss records per enemy, per character; never guild-synced.
+- Only the main addon changed. The previous combined release is `v1.2.0`. The
+  complete `v1.3.0` bundle is built with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.3.0`.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
@@ -336,6 +333,70 @@ during retries, profession-summary pruning with a newer export timestamp, and
 correct eviction. Failed CHARACTER guild lookups report a skipped broadcast
 in chat, clear pending state, and allow a later broadcast attempt to retry.
 These checks use mocks; also verify UI and guild behavior in game before release.
+
+### Kill-list encounter candidate acceptance
+
+Shipped as main addon `1.3.0` in combined release `v1.3.0`; AppHelper,
+Desktop, API/web and shared types are unchanged.
+
+Automated results (2026-12-04): all 21 Lua 5.1 addon test files passed, all
+addon modules compiled, and `pnpm run typecheck` passed. The maintainer
+reported the feature working in game. Use the checks below to re-verify
+future changes to kill-list detection.
+
+**Possible now:** from the repository root, run `pnpm run typecheck`, then run
+all `apps/addon/test/kill*.test.lua`, `realmMigration.test.lua` and
+`onboardingKillList.test.lua` under Lua **5.1** (not the installed Lua 5.4).
+An isolated Python environment with `lupa.lua51` can execute each test using
+`LuaRuntime().execute(test_source)`; create a fresh runtime per file.
+Build only the addon candidates with `.\scripts\package-addons.ps1`.
+No server deployment, live restart, or complete-release packaging is needed.
+
+**Game-required / pending maintainer report:**
+1. Use a disposable WoW client/account and consenting opposing-player test
+   characters, not production SavedVariables. With WoW closed, back up that
+   test client's addon folder and SavedVariables. Install
+   `release\FlockSync-Raider-Only.zip` into its `Interface\AddOns`, yielding
+   `FlockSync\FlockSync.toc`. Collectors may instead use
+   `release\FlockSync-Addon-Bundle.zip`; AppHelper is unchanged.
+2. Log in, complete setup, and enable Kill List, Personal, popup, sound and the
+   local-only skull in `/fs killoptions`. Enable enemy nameplates and Master
+   sound. Add one opposing player to the personal list; leave another unlisted.
+3. Bring the listed player into exposed nameplate range without targeting them.
+   Expect one box, sound and local skull; the unlisted player must never alert.
+   Test same-server and cross-server targets. Confirm target/mouseover/focus,
+   late name data, and already-visible players after `/reload`. Expect a
+   60-second per-target alert cooldown. Hidden units cannot be detected.
+4. Outside combat, click the alert and verify it selects that exact player.
+   Start combat and expose a different listed player: popup/sound still work,
+   but targeting must say unavailable, with no blocked-action warning and no
+   invisible/stale click region. End combat while the alert is still visible
+   (12 seconds): targeting should work again. Close/expire the alert and verify
+   clicks no longer target anyone.
+5. Fight a listed enemy. Verify your own proven killing blow adds one personal
+   win; a groupmate's proven killing blow does not. When credit is unreadable,
+   expect a confirmation after a recently engaged, previously alive enemy
+   dies. **Skip / not sure** changes nothing; confirm only real victories.
+   Repeated health/nameplate events must not duplicate the result.
+6. Outside a battleground/arena, have an unlisted opposing player kill the test
+   character. A readable fatal recap should offer that player; otherwise
+   recent engaged opponents are explicitly unverified choices. Skip first:
+   nothing should be added. Repeat and confirm: expect a personal entry and
+   one loss, no new guild-shared entry. An already-listed proven killer records
+   the loss directly. No readable PvP evidence/candidate means no attribution.
+   Repeat inside a battleground/arena: no death/add prompt should appear.
+7. Check personal totals and the rounded win percentage (e.g. 2W/1L = 67%).
+   Reload/relog: totals persist. Switch characters and check they remain
+   separate. A guildmate's received history must not alter their own totals;
+   manual confirmations must not appear as shared verified battles.
+8. Disable each alert option, personal list and Kill List in turn; confirm
+   the intended opt-outs, preserved entries, removed skulls and no stale click
+   regions. Restore settings after testing.
+9. Report client build, test steps, exact expected/actual totals, server IDs,
+   nameplate visibility, combat state, recap availability and any Lua/blocked
+   action errors. Do not share real SavedVariables or credentials. Exit WoW
+   before rollback; restore only the disposable test client's backed-up files.
+   Keep production unchanged. No temporary server is started by these checks.
 
 ### 1.2.0 connected-realm and server-ID migration candidate acceptance
 

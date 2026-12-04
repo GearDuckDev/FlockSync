@@ -12,7 +12,7 @@ function ns.GetKillState()
     FlockSyncDB.killListCharacters = FlockSyncDB.killListCharacters or {}
     local state = FlockSyncDB.killListCharacters[guid] or { enabled = false, personalEnabled = true, entries = {} }
     FlockSyncDB.killListCharacters[guid] = state
-    for key, value in pairs({ popupEnabled = true, soundEnabled = true, skullEnabled = false,
+    for key, value in pairs({ popupEnabled = true, soundEnabled = true, skullEnabled = true,
         historyEnabled = true, reportEnabled = true }) do
         if state[key] == nil then state[key] = value end
     end

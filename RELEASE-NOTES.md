@@ -1,101 +1,100 @@
-## FlockSync 1.2.0
+## FlockSync 1.3.0
 
-### Reliable realm identity on WoW Forever
-- Characters now use the numeric server ID in their WoW GUID (for example,
-  `Player-6930-...`) instead of a realm name that Forever may report as blank.
-  The web dashboard displays this identity as **Server 6930**.
-- The addon converts existing character and kill-list SavedVariables to
-  server IDs once. The API migrates existing character, guild, and shared
-  kill-list data on startup.
-- **Connected realms work without configuration.** Guilds are matched by
-  guild name, so collectors and members on different server IDs of the same
-  connected realm share one guild roster, website collector authorization, and
-  kill list. Older kill targets whose realm label spans several servers keep
-  that label and match the player name on any server.
-- Members on older addons can still send gear and Last Seen updates to updated
-  collectors. Collectors must update. Kill-list sharing between old and new
-  addon versions is incompatible until everyone updates.
+### Kill-list enemies alert when they come into sight
+- FlockSync now notices kill-list enemies as soon as their **enemy nameplate**
+  appears, with no need to target or mouse over them. Your target, focus,
+  mouseover, target-of-target and your group's targets are also checked.
+- Players from other servers on your connected realm now match the kill list
+  correctly.
+- Only players on your kill list alert. Other enemies never cause a popup,
+  sound or skull.
+- A listed enemy shows a popup for 12 seconds and plays a sound. **Click the
+  popup to target that player.** Clicking is unavailable while you are in
+  combat (a WoW restriction); the popup and sound still appear.
+- A **skull icon** appears over the listed enemy's nameplate. It is now on by
+  default; if you had previously turned it off, it stays off. The skull is only
+  visible to you; it is not a raid marker.
+- Turn on enemy nameplates (**Shift+V**) for in-sight detection. Players
+  beyond nameplate range or in stealth cannot be detected.
 
-### Desktop keeps AppHelper up to date
-- Desktop **1.1.0** automatically installs newer **FlockSync_AppHelper**
-  releases from the official GitHub release, following your Desktop update
-  channel. It only updates an existing AppHelper folder, waits until World of
-  Warcraft is closed, and verifies the download's SHA-256 before installing.
-- The previous AppHelper copy is kept in `FlockSync-Updates\backup` beside the
-  client's `Interface` folder. SavedVariables are never touched.
-- The main **FlockSync** addon is not changed by Desktop; keep updating it
-  through CurseForge or the GitHub ZIPs. Linked (symlink/junction) addon
-  folders used for development are skipped.
+### Add your killer to the kill list
+- Outside battlegrounds and arenas, when an opposing player kills you,
+  FlockSync asks whether to add them to your **personal** kill list. Nothing
+  is added unless you confirm, and the entry is never guild-shared.
+- If the game cannot prove who landed the killing blow, recent opponents are
+  offered as unconfirmed choices. Choose **Skip / not sure** to record nothing.
+
+### Personal win/loss record
+- Each kill-list enemy shows your wins, losses and win rate, for example
+  **Personal: 2W / 1L (67% wins)**, in the kill-list panel and alert popup.
+- Records are kept separately for each of your characters and are **never
+  synced to the guild**. Victories that cannot be proven are confirmed by you.
 
 ### Upgrade instructions
-1. Server operators: back up the existing database and `.env`. Install the
-   **FlockSync_Remote_Server_Deploy.zip** source and use the guarded update
-   instructions in [DEPLOYMENT.md](./DEPLOYMENT.md). No new `.env` settings
-   are required.
-2. Members: exit WoW and install the updated **FlockSync** addon from
-   **FlockSync-Raider-Only.zip** or CurseForge. Preserve SavedVariables and
-   extract the `FlockSync` folder directly into `Interface\AddOns`.
-3. Collectors: exit WoW and install both folders from
-   **FlockSync-Addon-Bundle.zip**, then install Desktop **1.1.0** with the
-   Setup or Portable download. Preserve SavedVariables, Desktop settings,
-   and saved client paths. Future AppHelper updates install automatically.
-   Collectors need an authorized OFFICER/ADMIN website
-   login; regular members do not need the desktop app or a website account.
-4. Keep a collector online to receive member broadcasts. For server-returned
-   data, log out, wait for a successful Desktop sync, then log in again.
-   Repeat the sync for each account folder that needs its data uploaded.
-5. After updating, check the website for **Server <id>** labels. Do not reset
-   SavedVariables or manually edit the database to force a migration.
+1. Members: exit WoW and install **FlockSync 1.3.0** from
+   **FlockSync-Raider-Only.zip** or CurseForge. Extract the `FlockSync` folder
+   directly into the client's `Interface\AddOns` and keep your SavedVariables.
+2. Collectors: exit WoW and install **FlockSync-Addon-Bundle.zip** into the
+   same `Interface\AddOns` folder, or replace only the `FlockSync` folder.
+   AppHelper is unchanged.
+3. Desktop **1.1.0** and the server (API/web **1.1.1**) are unchanged; do not
+   reinstall or redeploy them for this release.
+4. In game, check `/fs killoptions` and turn on enemy nameplates.
+5. Upgrading from a release older than **1.2.0**? Follow the 1.2.0 server-ID
+   migration and server-update steps in [DEPLOYMENT.md](./DEPLOYMENT.md) and
+   [RELEASES.md](./RELEASES.md#120-connected-realm-and-server-id-migration-candidate-acceptance)
+   first. Do not reset SavedVariables or edit the database by hand.
+
+First install: see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ### Download choices
 - **FlockSync-Raider-Only.zip:** main addon for members; no collector tooling.
+  Members do not need Desktop or a website account.
 - **FlockSync-Addon-Bundle.zip:** main addon plus AppHelper for collectors.
-- **FlockSync-Setup-1.1.0-x64.exe:** Windows collector installer; choose this
-  or the portable alternative, not both.
-- **FlockSync-Portable-1.1.0-x64.exe:** Windows collector alternative.
+- **FlockSync-Setup-1.1.0-x64.exe:** Windows collector installer (unchanged);
+  choose this or the portable download, not both.
+- **FlockSync-Portable-1.1.0-x64.exe:** Windows collector alternative
+  (unchanged).
 - **FlockSync_Remote_Server_Deploy.zip:** API/web source and deployment tools
-  for server operators; it is not a prebuilt Docker image.
+  for server operators (unchanged); it is not a prebuilt Docker image.
 - **flocksync-release.json:** component-version manifest; attach it beside the
   five payloads on the same publicly readable GitHub Release.
+
+Collectors need both addons, Desktop, and an authorized OFFICER/ADMIN website
+login.
 
 ### Component versions
 | Component | Version | Status |
 | --- | --- | --- |
-| Main addon | **1.2.1** | Updated; includes the connected-realm fix |
+| Main addon | **1.3.0** | Updated; kill-list detection, killer prompt, personal record |
 | AppHelper | **1.0.0** | Unchanged; reinstall not required |
-| Desktop | **1.1.0** | Updated; collectors install the new Setup or Portable |
-| API/web | **1.1.1** | Updated; deploy server source |
-| Shared types | **1.1.0** | Unchanged; reinstall not required |
+| Desktop | **1.1.0** | Unchanged; reinstall not required |
+| API/web | **1.1.1** | Unchanged; no redeploy required |
+| Shared types | **1.1.0** | Unchanged |
 | Root workspace metadata | **1.0.0** | Unchanged |
 
 ### Channel and publication
 Prepare one GitHub release on the normal **Release** channel, tagged
-**v1.2.0** and titled **FlockSync 1.2.0**, with **Set as a pre-release**
-unchecked and all six assets attached. Stable updates are eligible on Release,
-Beta, and Alpha channels; unchanged components (AppHelper and shared types) do
-not issue update notices. Publish the main addon ZIP separately on CurseForge
-as **1.2.1** (Release), matching its component version.
-The combined bundle keeps the overall version at **1.2.0**; the main addon
-**1.2.1** and API/web **1.1.1** component versions include patch fixes folded
-in before this first publication. No separate v1.2.1 bundle is being prepared.
+**v1.3.0** and titled **FlockSync 1.3.0**, with **Set as a pre-release**
+unchecked and all six assets attached. Only the main addon has a newer
+component version, so Desktop and server update checks will not notify.
+Publish the main addon ZIP separately on CurseForge as **1.3.0** (Release).
 
 ### Verification and acceptance
-Workspace typecheck and the API suites passed (`test:production` 21/21 and
-`test:updates` 14/14). Desktop tests passed (39 passed, 1 skipped). Lua 5.1
-addon tests passed 20/21; the existing `gearPersistence.lua` scanner-mock
-failure remains. The complete release bundle and manifest were built and
-verified with `package-release.ps1`. The maintainer reports that the server
-update appeared to work; cross-server collection and kill-list behavior have
-not yet been confirmed in game. Before wider rollout, verify migration and
-connected-realm behavior using the isolated test procedures in
-[RELEASES.md](./RELEASES.md#120-connected-realm-and-server-id-migration-candidate-acceptance)
-and [Desktop AppHelper auto-update acceptance](./RELEASES.md#desktop-apphelper-auto-update-acceptance).
-
-No client realm-name table or `/fs realm` configuration is required. The
-canonical realm is the digits between `Player-` and the next hyphen in a
-player GUID.
+Lua 5.1 addon tests passed 21/21 and every addon module compiled. Workspace
+typecheck passed. The maintainer reported that the kill-list alert,
+click-to-target and related behavior work in game. The complete bundle and
+manifest were built with `package-release.ps1 -ReleaseVersion 1.3.0`.
+Re-verification steps are in
+[kill-list encounter acceptance](./RELEASES.md#kill-list-encounter-candidate-acceptance).
 
 ### Maintainer / next-agent handoff
+`v1.3.0` is prepared locally but not committed, tagged or published.
+Kill-list detection is event-driven (nameplates and unit events), never a
+timer or the combat log. Click-to-target uses a secure `/targetexact` button
+whose attributes only change out of combat. Personal win/loss records live in
+per-character SavedVariables and must not be synced.
+
 Read [RELEASES.md](./RELEASES.md), [DEPLOYMENT.md](./DEPLOYMENT.md),
 [README.md](./README.md) and the workspace instructions before release or
 deployment work. Inspect branch, status, package/TOC versions, generated
