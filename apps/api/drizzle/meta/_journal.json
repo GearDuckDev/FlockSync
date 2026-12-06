@@ -71,6 +71,13 @@
       "when": 1796538447057,
       "tag": "0009_colossal_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796539671095,
+      "tag": "0010_shocking_marvex",
+      "breakpoints": true
     }
   ]
 }

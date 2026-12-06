@@ -7,7 +7,7 @@ import { raidTeams } from "../db/schema.js";
 
 type RaidRow = typeof raidTeams.$inferSelect;
 
-const toTeam = (row: RaidRow): RaidTeam => RaidTeamSchema.parse({
+export const toTeam = (row: RaidRow): RaidTeam => RaidTeamSchema.parse({
   id: row.id,
   name: row.name,
   teamType: row.teamType,

@@ -6,7 +6,7 @@ import {
   type LootSessionDraftInput, type LootSessionDraftUpdate, type LootSessionListQuery
 } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { lootSessionAudit, lootSessions } from "../db/schema.js";
+import { lootSessionAudit, lootSessions, softReserves } from "../db/schema.js";
 
 type SessionRow = typeof lootSessions.$inferSelect;
 type AuditRow = typeof lootSessionAudit.$inferSelect;
@@ -15,7 +15,7 @@ type MutationResult =
   | { ok: true; session: LootSessionDraft }
   | { ok: false; status: 404 | 409; error: string };
 
-const toSession = ({ tiersJson, ...row }: SessionRow): LootSessionDraft =>
+export const toSession = ({ tiersJson, ...row }: SessionRow): LootSessionDraft =>
   LootSessionDraftSchema.parse({ ...row, tiers: JSON.parse(tiersJson) as unknown });
 
 const toAudit = ({ beforeJson, afterJson, revision: _revision, ...row }: AuditRow): LootSessionAudit =>
@@ -78,6 +78,10 @@ export const updateLootSession = (
   const timestamp = Math.floor(Date.now() / 1000);
   if (timestamp <= row.updatedAt) {
     return { ok: false, status: 409, error: "A newer server timestamp is required. Retry after one second." };
+  }
+  if (JSON.stringify(input.tiers) !== JSON.stringify(JSON.parse(row.tiersJson) as unknown)
+    && tx.select({ id: softReserves.id }).from(softReserves).where(eq(softReserves.sessionId, id)).get()) {
+    return { ok: false, status: 409, error: "Remove soft reserves before changing tiers." };
   }
   const { tiers, reason, expectedRevision: _expectedRevision, ...fields } = input;
   const next = {

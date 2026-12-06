@@ -1,5 +1,7 @@
 import { relations } from "drizzle-orm";
-export { lootSessions, lootSessionAudit, hardReserves, hardReserveAudit } from "./lootSchema.js";
+export {
+  lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit
+} from "./lootSchema.js";
 import {
   integer,
   primaryKey,

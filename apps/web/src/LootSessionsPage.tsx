@@ -3,6 +3,7 @@ import type { LootSessionDraft, LootSessionDraftInput } from '@flocksync/shared-
 import { useAuth } from './AuthContext';
 import { LootDraftForm } from './components/loot/LootDraftForm';
 import { HardReservePanel } from './components/loot/HardReservePanel';
+import { RaidPlanLink } from './components/loot/RaidPlanLink';
 import { createLootDraft, fetchLootDrafts, updateLootDraft } from './lib/apiLootSessions';
 
 const pageSize = 20;
@@ -23,13 +24,21 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
   const busy = useRef(false);
   const draftDirty = useRef(false);
   const reserveDirty = useRef(false);
+  const planDirty = useRef(false);
   const setFormDirty = (value: boolean): void => {
     draftDirty.current = value;
-    setDirty(value || reserveDirty.current); onDirty(value || reserveDirty.current);
+    setDirty(value || reserveDirty.current || planDirty.current);
+    onDirty(value || reserveDirty.current || planDirty.current);
   };
   const setReserveDirty = useCallback((value: boolean): void => {
     reserveDirty.current = value;
-    setDirty(value || draftDirty.current); onDirty(value || draftDirty.current);
+    setDirty(value || draftDirty.current || planDirty.current);
+    onDirty(value || draftDirty.current || planDirty.current);
+  }, [onDirty]);
+  const setPlanDirty = useCallback((value: boolean): void => {
+    planDirty.current = value;
+    setDirty(value || draftDirty.current || reserveDirty.current);
+    onDirty(value || draftDirty.current || reserveDirty.current);
   }, [onDirty]);
 
   const load = useCallback(async (pageOffset: number): Promise<void> => {
@@ -58,6 +67,7 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
     setFormKey((key) => key + 1);
     setReserveKey((key) => key + 1);
     reserveDirty.current = false;
+    planDirty.current = false;
     setFormDirty(false);
     setNotice(null);
   };
@@ -118,7 +128,8 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
         ))}
       </ul>
       <LootDraftForm key={formKey} session={selected} saving={saving} onDirty={setFormDirty} onSave={save} />
-      {selected && token && <HardReservePanel key={`${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setReserveDirty} />}
+      {selected && token && <RaidPlanLink key={`plan-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setPlanDirty} />}
+      {selected && token && <HardReservePanel key={`hard-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setReserveDirty} />}
     </section>
   );
 };

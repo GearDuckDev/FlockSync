@@ -45,3 +45,34 @@ export const hardReserveAudit = sqliteTable("loot_hard_reserve_audit", {
   reserveJson: text("reserve_json").notNull(),
   timestamp: integer("timestamp").notNull()
 }, (table) => [index("loot_hard_reserve_audit_session_idx").on(table.sessionId)]);
+
+export const lootRaidPlans = sqliteTable("loot_raid_plans", {
+  sessionId: text("session_id").primaryKey().references(() => lootSessions.id),
+  raidTeamId: text("raid_team_id").notNull(),
+  revision: integer("revision").notNull().default(1)
+});
+
+export const softReserves = sqliteTable("loot_soft_reserves", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  characterGuid: text("character_guid").notNull(),
+  tierName: text("tier_name").notNull(),
+  itemId: integer("item_id").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdByUsername: text("created_by_username").notNull(),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+  revision: integer("revision").notNull().default(1)
+}, (table) => [
+  uniqueIndex("loot_soft_reserves_character_item_idx").on(table.sessionId, table.characterGuid, table.itemId)
+]);
+
+export const softReserveAudit = sqliteTable("loot_soft_reserve_audit", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  actorId: text("actor_id").notNull(),
+  actorUsername: text("actor_username").notNull(),
+  action: text("action", { enum: ["CREATED", "REMOVED", "UPDATED"] }).notNull(),
+  pickJson: text("pick_json").notNull(),
+  timestamp: integer("timestamp").notNull()
+}, (table) => [index("loot_soft_reserve_audit_session_idx").on(table.sessionId)]);

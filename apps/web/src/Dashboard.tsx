@@ -12,6 +12,7 @@ import { GearGoalsPage } from './GearGoalsPage';
 import { AttunementsPage } from './AttunementsPage';
 import { LootAttendancePage } from './LootAttendancePage';
 import { LootSessionsPage } from './LootSessionsPage';
+import { SoftReservesPage } from './SoftReservesPage';
 import { OfficerTasksPage } from './OfficerTasksPage';
 import { AdminUsersPage } from './AdminUsersPage';
 import { KillListPage } from './KillListPage';
@@ -35,7 +36,7 @@ export const Dashboard = (): React.JSX.Element => {
   const activeTab = canSee(TABS.find((t) => t.id === tab)?.access) ? tab : 'roster';
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const startTask = (c: Character, title: string): void => setDraft({ title, relatedCharacterGuid: c.guid });
-  const leaveLoot = (): boolean => !lootDirty || window.confirm('Discard unsaved loot draft changes?');
+  const leaveLoot = (): boolean => !lootDirty || window.confirm('Discard unsaved loot changes?');
   const selectTab = (next: Tab): void => {
     if (tab === next || !leaveLoot()) return;
     setLootDirty(false);
@@ -88,6 +89,7 @@ export const Dashboard = (): React.JSX.Element => {
       {activeTab === 'attunements' && <AttunementsPage data={data} canManage={canManage} onCreateTask={startTask} />}
       {activeTab === 'ledger' && <LootAttendancePage data={data} />}
       {activeTab === 'lootDrafts' && canManage && <LootSessionsPage onDirty={setLootDirty} />}
+      {activeTab === 'softReserves' && <SoftReservesPage roster={data.roster} onDirty={setLootDirty} />}
       {activeTab === 'theme' && <ThemeSettingsPage />}
       {activeTab === 'tasks' && <OfficerTasksPage data={data} />}
       {activeTab === 'kills' && <KillListPage key={user?.id} />}

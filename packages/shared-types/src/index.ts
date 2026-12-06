@@ -73,6 +73,11 @@ export {
   HardReserveSchema, HardReserveAuditSchema
 } from "./hardReserves.js";
 export type { HardReserve, HardReserveCreate } from "./hardReserves.js";
+export {
+  RaidPlanLinkInputSchema, SoftReserveCreateSchema, SoftReserveUpdateSchema, SoftReserveRemoveSchema, SoftReserveSchema,
+  SoftReserveSessionSchema, SoftReserveParamsSchema
+} from "./softReserves.js";
+export type { SoftReserve, SoftReserveCreate, SoftReserveUpdate, SoftReserveSession } from "./softReserves.js";
 
 export { OfficerTaskInputSchema, OfficerTaskSchema, TaskStatusEnum } from "./tasks.js";
 export type { OfficerTask, OfficerTaskInput, TaskStatus } from "./tasks.js";

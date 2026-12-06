@@ -90,12 +90,12 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | --- | --- | --- | --- |
 | D-01 | OPEN | How are hard-reserve exceptions handled? | Officers manage one named recipient per item per raid session; the recipient has priority without rolling. Absence and other exceptions remain open. |
 | D-02 | OPEN | Overall cap and technical limits beyond the current draft constraints? | Approved default: three configurable tiers with 1/2/2 picks. The API currently bounds drafts to 1-10 tiers and 1-20 picks each. |
-| D-03 | OPEN | Are picks equal within a tier? Can one item occupy multiple tiers? | Equal within a tier; no repeated item across a character's tiers. Avoid a hidden second ranking. |
+| D-03 | OPEN | Are picks equal within a tier? | Approved: a character cannot select the same item in more than one tier. Equal priority within a tier remains a recommendation. |
 | D-04 | OPEN | Per raid/date, reset, or season? Deadline and carry-forward? | Per scheduled raid session; explicitly copy prior choices into a new draft rather than silently carrying active claims. |
 | D-05 | OPEN | Who locks/unlocks? What about mid-raid edits and stale imports? | Officer lock creates a revision; revisions require explicit re-import. No website change silently mutates an active roll. |
 | D-06 | OPEN | Replacement picks and repeat-copy eligibility? | Approved core: consume only the winning item reservation after confirmed delivery; leave other picks unchanged. |
 | D-07 | OPEN | Presence, disconnects, passes, timeout, bench, and absent hard-reserve holders? | Present raid characters compete; bench history is separate. All pass/time out advances tiers. Require officer resolution of an absent hard reserve. |
-| D-08 | OPEN | Character ownership, member accounts, alts, guests, and signup limits? | Hard-reserve recipients may be synced roster characters or manually entered guests identified by first and last character name. Guest matching in game and member self-service remain open. |
+| D-08 | OPEN | Guest matching and participation edge cases? | Any signed-in account may enter soft-reserve picks for any number of characters on the live linked raid plan, including bench. No account-to-character ownership is required. Only the pick's author or an officer can change or remove it. Hard-reserve guests use first and last character name. |
 | D-09 | OPEN | Roll range/window, repeated rolls, ties, and identity matching? | Standard 1-100; first valid roll counts; reject wrong ranges, outsiders, and late rolls. Timed tied-player rerolls; choose timeout and tie-pass rules. |
 | D-10 | OPEN | Unreserved fallback, off-spec order, and award automation? | Officer explicitly opens main-spec, then off-spec fallback. Start with manual delivery and confirmation, not automatic loot assignment. |
 | D-11 | OPEN | Removal/override permissions, notice, history, and privacy? | Record actor, reason, and before/after state. Cancel/reopen affected active rolls; correct awards with linked events, never erase evidence. Publish claim priority; decide reason visibility. |
@@ -113,6 +113,8 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-03 | 2026-12-06 | Integration | Merge current main into this branch; preserve C-01 drafts and migrate them after main's current migrations. Core gameplay decisions remain open. |
 | L-04 | 2026-12-06 | D-01, D-02, D-06 | User chose hard reserve for one named player, configurable default tiers of 1/2/2 picks, and consuming only the awarded item's reservation after confirmed delivery. Other details remain open. |
 | L-05 | 2026-12-06 | D-01, D-04, D-08, D-14 | Officers may hard-reserve an item for a synced character or a manually entered guest (first and last character name), by item ID, per raid. The user clarified that only one person may hold a hard reserve for an item at a time, replacing the earlier multiple-recipient idea. |
+| L-06 | 2026-12-06 | D-03, D-08, visibility | Any signed-in account may choose items for any number of characters on the live linked raid plan, including bench; each pick can be changed or removed by its creator or officers. Signed-in members can see picks. The same item cannot be selected in multiple tiers for one character. |
+| L-07 | 2026-12-06 | C-01C acceptance | User reported "test appeared to work"; individual checklist results and game acceptance were not separately confirmed. |
 
 ## Boundaries and implementation implications
 
@@ -129,10 +131,10 @@ These are constraints and design targets except where C-01 records implemented b
   web owns choice/review UX; desktop/AppHelper transports snapshots; addon runs local contests.
 - Website-to-game data is a snapshot, not an HTTP connection from Lua.
   Existing [bridge guidance](../DEPLOYMENT.md) applies; never overwrite helper data during play.
-- Member self-service may need new account/ownership capabilities. Do not assume the existing
-  officer dashboard can safely be exposed unchanged to ordinary members.
-- As of the main integration, legacy character-to-account assignment endpoints are unavailable;
-  verified member ownership is not provided by those endpoints. Reassess D-08 before self-service.
+- Member self-service intentionally does not verify character ownership. Anyone who can sign
+  in can create picks for eligible lineup characters, but cannot alter another account's picks
+  unless an officer. Public registration is enabled by default; operators should assess who
+  may register before using this feature.
 - Validate the actual Interface 16001 roll events, localization, character identity, raid chat,
   loot permissions, and behavior for players without the addon before promising enforcement.
 - Addon messages must respect the 255-byte limit, chunk above 250 bytes, and throttle.
@@ -186,7 +188,8 @@ along with the other core decisions and feasibility findings.
 | C-01 | DONE | Officer-only draft-session API and storage. | Committed on the loot branch. Initial checkpoint passed API/packaging tests and typecheck; see integration evidence below. |
 | C-01B | DONE | Officer-only draft-session website. | Automated web/API tests, workspace typecheck, web build, isolated browser checks, and refreshed server ZIP; maintainer acceptance remains pending. |
 | C-01C | DONE | Officer-managed per-raid hard reserves. | API regression, migration/backup/restore/wipe tests, workspace typecheck, affected builds, isolated browser checks and refreshed candidate ZIP passed. Maintainer acceptance remains pending. |
-| C-02 | BLOCKED | Member ownership, reservations, officer claims, and lock/snapshot workflow. | Approved core policies and feasibility findings; permission/concurrency tests and website acceptance. |
+| C-02A | DONE | Live raid-plan link and member soft-reserve picks. | Permission/concurrency and lineup-change tests, isolated browser checks, builds and candidate ZIP. Maintainer acceptance remains pending; no character ownership or in-game enforcement. |
+| C-02B | BLOCKED | Officer locking and snapshot workflow. | Approved locking policies and feasibility findings; stale snapshot, permission and concurrency tests. |
 | C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
 
 ### C-01: draft-session contract and limitations
@@ -276,3 +279,46 @@ its own disposable configuration, database, backup location and test accounts.
    data. Report unexpected behavior, error messages and browser used.
 6. Game checks are deferred: no addon integration exists in this checkpoint. Do not treat
    browser checks as evidence that a reserve affects loot or rolls.
+
+### C-02A: member soft reserves and pending manual acceptance
+
+- An officer links a dated loot draft to a saved `RAID` plan. This exposes that draft's
+  soft-reserve view to signed-in users; the plan is live, not a copied snapshot. Assigned
+  and benched characters that exist on the synced roster are eligible for new picks.
+- Any signed-in user may add picks for any number of eligible characters. A pick is
+  editable/removable only by its creator or an officer, and an officer edit retains the
+  original creator. All signed-in users see the picks. Public registration is on by default,
+  so an operator should assess account access before using this feature.
+- Per character, tier capacities are enforced and an item ID cannot be repeated across tiers.
+  Stale edits and removals are rejected using pick revisions; a same-second edit may need a
+  retry because server epoch timestamps must increase. Pick changes are recorded atomically.
+- If a character leaves the live lineup or roster, the pick remains visible and is marked
+  ineligible; no new or edited picks are accepted for that character. An author or officer
+  may remove it. If a plan is deleted or ceases to be a raid plan, adding/editing stops and
+  the page reports it unavailable. Relinking or changing tiers requires removing existing
+  picks first, avoiding silent changes to their meaning. These picks are not yet sent to WoW.
+- Automated checks covered API authorization, author/officer access, capacity, duplicates,
+  concurrency, audit rollback, lineup changes, restart, backup/restore and wipe. Workspace
+  typecheck, affected builds, draft/packaging tests and isolated browser checks passed.
+  Temporary test services stopped and disposable test data was removed. The web build warned
+  that a minified JavaScript chunk exceeds 500 kB; it completed successfully.
+
+Maintainer acceptance is pending. Use
+`release/FlockSync_Remote_Server_Deploy.zip` only with a disposable test database,
+configuration, backup location, and test accounts; no production or SavedVariables.
+
+1. Extract the candidate separately and follow [DEPLOYMENT.md](../DEPLOYMENT.md) for a
+   disposable test server. Create an officer and two member accounts, plus a test raid plan
+   with one roster character in the lineup and another on the bench.
+2. As officer, select a dated loot draft and link the raid plan. As the first member, open
+   **Soft Reserves**, select that raid, add picks for both lineup and bench characters, and
+   edit one. Expect the configured tier limits and duplicate-item rejection to apply.
+3. As the second member, confirm both picks are visible but have no edit/remove controls;
+   add and remove a different pick for a listed character. As officer, confirm either
+   member's picks can be edited or removed.
+4. Remove a character from the linked plan and refresh the raid: the existing pick should
+   remain visibly marked as not on the plan; attempts to add or edit for it should fail.
+   With picks present, attempts to change tiers or relink the plan should be rejected.
+5. Stop the disposable services and remove only the explicitly created test directory/data.
+   Report the browser, results, errors and any unexpected behavior. Game checks are deferred:
+   no locking, bridge sync or in-game roll enforcement exists yet; these block distribution.

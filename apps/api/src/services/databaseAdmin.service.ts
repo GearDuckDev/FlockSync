@@ -7,7 +7,7 @@ import { db, databasePath, sqliteConnection } from "../db/index.js";
 import {
   attendance, characters, deletedCharacters, lootHistory, officerTasks,
   playerAliases, raidTeams, themeDefaults, userThemes, guildIdentity,
-  lootSessions, lootSessionAudit, hardReserves, hardReserveAudit,
+  lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
   characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations
 } from "../db/schema.js";
 import { migrateDatabase } from "../db/migrate.js";
@@ -157,6 +157,9 @@ export const wipeDatabase = () => runExclusive(async () => {
       transaction.delete(lootSessionAudit).run();
       transaction.delete(hardReserveAudit).run();
       transaction.delete(hardReserves).run();
+      transaction.delete(softReserveAudit).run();
+      transaction.delete(softReserves).run();
+      transaction.delete(lootRaidPlans).run();
       transaction.delete(lootSessions).run();
       transaction.delete(characterOwnerships).run();
       transaction.delete(killObservations).run();
