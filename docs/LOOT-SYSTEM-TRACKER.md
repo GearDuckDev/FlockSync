@@ -88,20 +88,20 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 
 | ID | Status | Decision needed | Recommended starting point and why |
 | --- | --- | --- | --- |
-| D-01 | OPEN | Who may approve hard reserves and how are exceptions handled? | Approved core: hard reserve gives one named player priority without rolling. Approval authority and exceptions remain open. |
+| D-01 | OPEN | How are hard-reserve exceptions handled? | Officers manage one named recipient per item per raid session; the recipient has priority without rolling. Absence and other exceptions remain open. |
 | D-02 | OPEN | Overall cap and technical limits beyond the current draft constraints? | Approved default: three configurable tiers with 1/2/2 picks. The API currently bounds drafts to 1-10 tiers and 1-20 picks each. |
 | D-03 | OPEN | Are picks equal within a tier? Can one item occupy multiple tiers? | Equal within a tier; no repeated item across a character's tiers. Avoid a hidden second ranking. |
 | D-04 | OPEN | Per raid/date, reset, or season? Deadline and carry-forward? | Per scheduled raid session; explicitly copy prior choices into a new draft rather than silently carrying active claims. |
 | D-05 | OPEN | Who locks/unlocks? What about mid-raid edits and stale imports? | Officer lock creates a revision; revisions require explicit re-import. No website change silently mutates an active roll. |
 | D-06 | OPEN | Replacement picks and repeat-copy eligibility? | Approved core: consume only the winning item reservation after confirmed delivery; leave other picks unchanged. |
 | D-07 | OPEN | Presence, disconnects, passes, timeout, bench, and absent hard-reserve holders? | Present raid characters compete; bench history is separate. All pass/time out advances tiers. Require officer resolution of an absent hard reserve. |
-| D-08 | OPEN | Character ownership, member accounts, alts, guests, and signup limits? | Verify ownership before self-service; one participating character per player/session. Define officer-entered choices for members without website access and guests. |
+| D-08 | OPEN | Character ownership, member accounts, alts, guests, and signup limits? | Hard-reserve recipients may be synced roster characters or manually entered guests identified by first and last character name. Guest matching in game and member self-service remain open. |
 | D-09 | OPEN | Roll range/window, repeated rolls, ties, and identity matching? | Standard 1-100; first valid roll counts; reject wrong ranges, outsiders, and late rolls. Timed tied-player rerolls; choose timeout and tie-pass rules. |
 | D-10 | OPEN | Unreserved fallback, off-spec order, and award automation? | Officer explicitly opens main-spec, then off-spec fallback. Start with manual delivery and confirmation, not automatic loot assignment. |
 | D-11 | OPEN | Removal/override permissions, notice, history, and privacy? | Record actor, reason, and before/after state. Cancel/reopen affected active rolls; correct awards with linked events, never erase evidence. Publish claim priority; decide reason visibility. |
 | D-12 | OPEN | Bad-luck window, qualifying loot, bench credit, and reserve expiry? | Show 30/60/90-day evidence; officer-approved, item-specific reserve with expiry. Define meaningful upgrades and main/alt aggregation before calculating eligibility. |
 | D-13 | OPEN | Points earning, caps, spending, refunds, and reset policy? | Defer initially. Later consider a capped, predeclared within-tier bonus, spent only on confirmed wins; define losing-bid refunds and corrections first. |
-| D-14 | OPEN | Item catalog, variants, tokens, recipes, and class/spec restrictions? | Stable item IDs plus raid/difficulty context; validate eligibility and availability. Existing local item cache is not a complete raid loot catalog. |
+| D-14 | OPEN | Item catalog, variants, tokens, recipes, and class/spec restrictions? | Hard reserves use item IDs with name/link lookup when available. Existing local item cache is not a complete raid loot catalog; item validity and eligibility remain open. |
 | D-15 | OPEN | Who controls rolls, handoff, restart recovery, and conflicting collectors? | One designated controller per session with an explicit handoff. Persist active state; reconcile duplicates and conflicting claims visibly. |
 
 ### Decision log
@@ -112,6 +112,7 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-02 | 2026-11-04 | Scope / C-01 | User said "ok lets start development." Unavailable for follow-up choices; begin bounded officer-only drafts, without assuming approval of gameplay policy or member access. |
 | L-03 | 2026-12-06 | Integration | Merge current main into this branch; preserve C-01 drafts and migrate them after main's current migrations. Core gameplay decisions remain open. |
 | L-04 | 2026-12-06 | D-01, D-02, D-06 | User chose hard reserve for one named player, configurable default tiers of 1/2/2 picks, and consuming only the awarded item's reservation after confirmed delivery. Other details remain open. |
+| L-05 | 2026-12-06 | D-01, D-04, D-08, D-14 | Officers may hard-reserve an item for a synced character or a manually entered guest (first and last character name), by item ID, per raid. The user clarified that only one person may hold a hard reserve for an item at a time, replacing the earlier multiple-recipient idea. |
 
 ## Boundaries and implementation implications
 
@@ -184,6 +185,7 @@ along with the other core decisions and feasibility findings.
 | --- | --- | --- | --- |
 | C-01 | DONE | Officer-only draft-session API and storage. | Committed on the loot branch. Initial checkpoint passed API/packaging tests and typecheck; see integration evidence below. |
 | C-01B | DONE | Officer-only draft-session website. | Automated web/API tests, workspace typecheck, web build, isolated browser checks, and refreshed server ZIP; maintainer acceptance remains pending. |
+| C-01C | DONE | Officer-managed per-raid hard reserves. | API regression, migration/backup/restore/wipe tests, workspace typecheck, affected builds, isolated browser checks and refreshed candidate ZIP passed. Maintainer acceptance remains pending. |
 | C-02 | BLOCKED | Member ownership, reservations, officer claims, and lock/snapshot workflow. | Approved core policies and feasibility findings; permission/concurrency tests and website acceptance. |
 | C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
 
@@ -236,3 +238,41 @@ environment with its own disposable database and test accounts; do not use produ
    Report unexpected UI behavior, errors, and browser/timezone used. No in-game testing applies yet.
 
 Manual acceptance is not yet passed. Reservations, addon sync and rolling are release blockers.
+
+### C-01C hard-reserve contract and manual acceptance
+
+- Officers and admins can add or remove a hard reserve on a draft raid. Each item ID
+  has at most one recipient in that raid; the same item may be reserved in another raid.
+- A synced roster character is saved with its GUID, name and realm as an identifying
+  snapshot. A guest is entered by first and last character name. Guest identity matching,
+  ambiguity and presence checks in game remain unresolved; this is not proof of eligibility.
+- Officers supply a reason for additions and removals. Separate, transactional hard-reserve
+  history records actor, reason and the reserve snapshot, including after removal. A stale
+  removal cannot delete a replacement reserve. `GET /api/loot/sessions/:id/hard-reserves/history`
+  exposes that history to officers; the draft history remains separate.
+- Item IDs are not validated against a complete raid catalog. The website links to Wowhead
+  and displays a name when available; the ID remains visible when lookup fails.
+- This checkpoint does **not** implement member choices, lock/snapshot, bridge sync, addon
+  enforcement, rolls, awards, or handling absent recipients. Those remain distribution blockers.
+- On 2026-12-06, 26 API production tests, 3 web draft tests, 2 packaging tests, workspace
+  typecheck and API/web builds passed. Isolated browser checks covered roster and guest
+  entry, duplicate rejection, removal and the unsaved-form warning. The candidate ZIP was
+  inspected for changed sources and excluded private state. Temporary test services stopped
+  and their disposable data was removed. These checks do not replace maintainer acceptance.
+
+Maintainer acceptance is pending. Use the refreshed
+`release/FlockSync_Remote_Server_Deploy.zip` only in an isolated test environment with
+its own disposable configuration, database, backup location and test accounts.
+
+1. Extract the candidate separately and follow [DEPLOYMENT.md](../DEPLOYMENT.md) with
+   disposable test settings; do not connect it to production or actual SavedVariables.
+2. Sign in as an officer and create or select a draft raid. Add a hard reserve using an
+   item ID, a synced test roster character and a reason; expect the character and item ID.
+3. Add a different item for a guest using first and last character name. Attempt a second
+   reserve for an already reserved item; expect a conflict and the original to remain.
+4. Enter a removal reason and remove a reserve; confirm it disappears. Add the item again
+   for a different recipient. A member must not see the officer page or access its API.
+5. Stop the disposable services and remove only the explicitly created test directory and
+   data. Report unexpected behavior, error messages and browser used.
+6. Game checks are deferred: no addon integration exists in this checkpoint. Do not treat
+   browser checks as evidence that a reserve affects loot or rolls.

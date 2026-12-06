@@ -64,6 +64,13 @@
       "when": 1796537315034,
       "tag": "0008_loot_session_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796538447057,
+      "tag": "0009_colossal_chronomancer",
+      "breakpoints": true
     }
   ]
 }

@@ -26,3 +26,22 @@ export const lootSessionAudit = sqliteTable("loot_session_audit", {
   afterJson: text("after_json").notNull(),
   timestamp: integer("timestamp").notNull()
 }, (table) => [uniqueIndex("loot_session_audit_revision_idx").on(table.sessionId, table.revision)]);
+
+export const hardReserves = sqliteTable("loot_hard_reserves", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  itemId: integer("item_id").notNull(),
+  recipientJson: text("recipient_json").notNull(),
+  createdAt: integer("created_at").notNull()
+}, (table) => [uniqueIndex("loot_hard_reserves_session_item_idx").on(table.sessionId, table.itemId)]);
+
+export const hardReserveAudit = sqliteTable("loot_hard_reserve_audit", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  actorId: text("actor_id").notNull(),
+  actorUsername: text("actor_username").notNull(),
+  action: text("action", { enum: ["CREATED", "REMOVED"] }).notNull(),
+  reason: text("reason").notNull(),
+  reserveJson: text("reserve_json").notNull(),
+  timestamp: integer("timestamp").notNull()
+}, (table) => [index("loot_hard_reserve_audit_session_idx").on(table.sessionId)]);

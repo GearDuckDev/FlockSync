@@ -68,6 +68,11 @@ export type {
   LootReservationTier, LootSessionDraftInput, LootSessionDraftUpdate,
   LootSessionDraft, LootSessionListQuery, LootSessionAudit
 } from "./lootSessions.js";
+export {
+  HardReserveCreateSchema, HardReserveRemoveSchema, HardReserveParamsSchema,
+  HardReserveSchema, HardReserveAuditSchema
+} from "./hardReserves.js";
+export type { HardReserve, HardReserveCreate } from "./hardReserves.js";
 
 export { OfficerTaskInputSchema, OfficerTaskSchema, TaskStatusEnum } from "./tasks.js";
 export type { OfficerTask, OfficerTaskInput, TaskStatus } from "./tasks.js";

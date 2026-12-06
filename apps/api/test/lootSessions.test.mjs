@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import Database from "better-sqlite3";
-import { LootSessionAuditSchema, LootSessionDraftSchema } from "@flocksync/shared-types";
+import { HardReserveAuditSchema, HardReserveSchema, LootSessionAuditSchema, LootSessionDraftSchema } from "@flocksync/shared-types";
 import { startLootTestServer } from "./lootTestServer.mjs";
 
 test("officer draft sessions validate, audit, prevent conflicts, and survive restart/backup/restore", async (context) => {
@@ -16,6 +16,108 @@ test("officer draft sessions validate, audit, prevent conflicts, and survive res
   };
   const member = await call("POST", "/api/auth/register", undefined, {
     email: "loot-member@example.com", username: "LootMember", password: "secret1"
+  });
+
+  await context.test("hard reserves enforce one recipient per item, retain history, and survive backup and restore", async (context) => {
+    const fixture = await startLootTestServer(context);
+    const { call, database, token } = fixture;
+    const member = await call("POST", "/api/auth/register", undefined, {
+      email: "reserve-member@example.com", username: "ReserveMember", password: "secret1"
+    });
+    const officer = await call("POST", "/api/users", token, {
+      email: "reserve-officer@example.com", username: "ReserveOfficer", password: "secret1", role: "OFFICER"
+    });
+    assert.equal(officer.status, 201);
+    const login = await call("POST", "/api/auth/login", undefined, {
+      email: "reserve-officer@example.com", password: "secret1"
+    });
+    assert.equal(login.status, 200);
+    const officerToken = login.body.token;
+    const created = await call("POST", "/api/loot/sessions", token, {
+      name: "Raid", instanceName: "Example", scheduledAt: 1800000000, tiers: [{ name: "First", picks: 1 }]
+    });
+    assert.equal(created.status, 201);
+    const sessionId = created.body.id;
+    const base = `/api/loot/sessions/${sessionId}/hard-reserves`;
+    const guest = { itemId: 123, recipient: { kind: "GUEST", name: "Mira Example" }, reason: "Officer choice" };
+    for (const [method, path, body] of [
+      ["GET", base], ["GET", `${base}/history`], ["POST", base, guest],
+      ["DELETE", `${base}/${randomUUID()}`, { reason: "Correction" }]
+    ]) {
+      assert.equal((await call(method, path, undefined, body)).status, 401);
+      assert.equal((await call(method, path, member.body.token, body)).status, 403);
+    }
+    for (const invalid of [
+      { ...guest, itemId: 0 }, { ...guest, itemId: 1.5 },
+      { ...guest, recipient: { kind: "GUEST", name: "Mira" } },
+      { ...guest, recipient: { kind: "ROSTER", characterGuid: "missing" } },
+      { ...guest, reason: "x" }, { ...guest, actorId: "spoofed" }
+    ]) assert.equal((await call("POST", base, token, invalid)).status, 400);
+    assert.equal((await call("GET", `/api/loot/sessions/${randomUUID()}/hard-reserves`, token)).status, 404);
+    const race = await Promise.all([
+      call("POST", base, officerToken, guest),
+      call("POST", base, token, { ...guest, recipient: { kind: "GUEST", name: "Oren Example" } })
+    ]);
+    assert.deepEqual(race.map((response) => response.status).sort(), [201, 409]);
+    const first = HardReserveSchema.parse(race.find((response) => response.status === 201).body);
+    const db = new Database(database);
+    try {
+      const adminId = db.prepare("SELECT id FROM users WHERE role = 'ADMIN'").get().id;
+      db.prepare(`INSERT INTO characters
+        (guid, name, realm, class_id, level, primary_role, off_spec_enabled,
+         role_updated_at, gear_json, gear_updated_at, last_seen_at, updated_by_officer_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run("roster-guid", "Tess Example", "Realm", 1, 60, "DPS", 0, 1, "[]", 1, 1, adminId);
+      db.exec(`CREATE TRIGGER reject_hard_reserve_audit BEFORE INSERT ON loot_hard_reserve_audit
+        BEGIN SELECT RAISE(ABORT, 'test audit rejection'); END`);
+      assert.equal((await call("POST", base, token, { ...guest, itemId: 124 })).status, 500);
+      assert.equal((await call("DELETE", `${base}/${first.id}`, token, { reason: "Correction" })).status, 500);
+      assert.equal((await call("GET", base, token)).body.length, 1);
+      db.exec("DROP TRIGGER reject_hard_reserve_audit");
+    } finally { db.close(); }
+    const roster = await call("POST", base, officerToken, {
+      itemId: 124, recipient: { kind: "ROSTER", characterGuid: "roster-guid" }, reason: "Roster choice"
+    });
+    assert.equal(roster.status, 201, JSON.stringify(roster.body));
+    assert.deepEqual(HardReserveSchema.parse(roster.body).recipient, {
+      kind: "ROSTER", characterGuid: "roster-guid", name: "Tess Example", realm: "Realm"
+    });
+    assert.equal((await call("DELETE", `${base}/${first.id}`, token, { reason: "Correction" })).status, 204);
+    const replacement = await call("POST", base, token, guest);
+    assert.equal(replacement.status, 201);
+    assert.equal((await call("DELETE", `${base}/${first.id}`, token, { reason: "Stale removal" })).status, 404);
+    const history = (await call("GET", `${base}/history`, token)).body.map((row) => HardReserveAuditSchema.parse(row));
+    assert.deepEqual(history.map((row) => row.action), ["CREATED", "CREATED", "REMOVED", "CREATED"]);
+    assert.equal(history[1].actorUsername, "ReserveOfficer");
+    assert.deepEqual(history[2].reserve, first);
+    assert.equal((await call("GET", `/api/loot/sessions/${sessionId}/history`, token)).body.length, 1);
+    await fixture.restart();
+    assert.equal((await call("GET", base, token)).body.length, 2);
+    const backupResponse = await call("POST", "/api/admin/database/backup", token);
+    assert.equal(backupResponse.status, 200);
+    const backup = backupResponse.body.backup;
+    const snapshot = new Database(join(fixture.backups, backup.filename), { readonly: true });
+    try {
+      assert.equal(snapshot.prepare("SELECT count(*) AS n FROM loot_hard_reserves").get().n, 2);
+      assert.equal(snapshot.prepare("SELECT count(*) AS n FROM loot_hard_reserve_audit").get().n, 4);
+    } finally { snapshot.close(); }
+    assert.equal((await call("POST", "/api/admin/database/wipe", token)).status, 200);
+    const wiped = new Database(database, { readonly: true });
+    try {
+      assert.equal(wiped.prepare("SELECT count(*) AS n FROM loot_hard_reserves").get().n, 0);
+      assert.equal(wiped.prepare("SELECT count(*) AS n FROM loot_hard_reserve_audit").get().n, 0);
+    } finally { wiped.close(); }
+    const restored = await call("POST", "/api/admin/database/restore", token, {
+      relativeDirectory: "", filename: backup.filename
+    });
+    assert.equal(restored.status, 200, `${JSON.stringify(restored.body)}\n${fixture.logs()}`);
+    assert.equal((await call("GET", base, token)).body.length, 2);
+    assert.deepEqual((await call("GET", `${base}/history`, token)).body, history);
+    const other = await call("POST", "/api/loot/sessions", token, {
+      name: "Other raid", instanceName: "Example", scheduledAt: 1800000001, tiers: [{ name: "First", picks: 1 }]
+    });
+    assert.equal(other.status, 201);
+    assert.equal((await call("POST", `/api/loot/sessions/${other.body.id}/hard-reserves`, token, guest)).status, 201);
   });
   assert.equal(member.status, 201);
   const officer = await call("POST", "/api/users", token, {
