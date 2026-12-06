@@ -4,7 +4,7 @@
 - Stage: LOCKED_LOOT_SNAPSHOTS
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED; current checkpoint is C-03B addon snapshot selection.
+- Implementation authorization: GRANTED; C-03C.2 offline award synchronization is ready for commit; C-03C.3 game integration is next.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -120,6 +120,10 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-10 | 2026-12-06 | Raid/loot deletion | Raid plans and dated loot raids are separate; each dated loot raid links to one plan. When deleting a plan with linked loot raids, the officer chooses once to move all to another plan or archive all; cancel leaves everything unchanged. Loot raids can be archived independently without changing the plan. Archiving retains history. |
 | L-11 | 2026-12-06 | C-02B acceptance | User reported "that all looks like it works" and requested a combined end-to-end test after further work. Individual checklist steps and game acceptance were not separately confirmed. |
 | L-12 | 2026-12-06 | D-05 / bridge | Sync all locked raids; select the active raid in game. Show last sync time and require officer confirmation before using a potentially stale snapshot. If a newer snapshot is loaded during a roll, finish that roll with its original snapshot, then use the update. |
+| L-13 | 2026-12-06 | D-07, D-09, D-10, D-15 | Use normal `/roll 1-100`, counting each eligible character's first valid roll. The officer closes the window manually. Only online characters present in the raid compete; an empty tier advances, and an absent hard-reserve recipient is skipped. Tied players reroll among themselves; unreserved fallback is an officer decision. Distribution is manual and confirmed after receipt. |
+| L-14 | 2026-12-06 | D-06, D-11, D-15 | One designated loot controller per raid; block or warn about conflicting controllers. Confirmed awards and consumed picks must be persisted and synchronized to the website and other collectors. Interruptions and rerolls without results stop for an officer instead of silently choosing a winner. |
+| L-15 | 2026-12-06 | Award sync timing | A confirmed award immediately consumes its reservation on the current controller to prevent reuse. Website and other collectors update via logout, desktop sync, then login; no live server connection or in-game helper-file writes are required. |
+| L-16 | 2026-12-06 | Reset and controller conflicts | Keep pre-reset pending awards in a separate review queue so other syncs can continue. Keep conflicting-controller awards for officer review without overwriting server awards. |
 
 ## Boundaries and implementation implications
 
@@ -196,8 +200,10 @@ along with the other core decisions and feasibility findings.
 | C-02A | DONE | Live raid-plan link and member soft-reserve picks. | Permission/concurrency and lineup-change tests, isolated browser checks, builds and candidate ZIP. Maintainer acceptance remains pending; no character ownership or in-game enforcement. |
 | C-02B | DONE | Officer locking, automatically refreshed snapshots, and safe raid/loot deletion. | Automated checks and isolated browser checks passed; user reported it looks like it works. Detailed checklist and combined end-to-end acceptance remain pending. In-game imports remain a later checkpoint. |
 | C-03A | DONE | Transfer locked snapshots to the collector's helper file; no game consumption or rolling yet. | Committed as `0dea6f7`; automated transport, compatibility and isolation tests passed. Combined maintainer acceptance remains deferred. |
-| C-03B | READY | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Lua 5.1 regression fixtures, typecheck and isolated addon candidates; actual game acceptance and integration with C-03C rolling remain pending. |
-| C-03C | BLOCKED | Addon rolling, announcements and confirmed awards. | C-03B and remaining gameplay decisions; Lua 5.1 regressions and controlled game acceptance. |
+| C-03B | DONE | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Committed as `27ba5a1`; Lua 5.1 regressions passed. Actual game acceptance and integration with rolling remain pending. |
+| C-03C.1 | READY | Implement and test the offline roll-rule engine, without enabling live awards. | Lua 5.1 fixtures for eligibility, tiers, hard reserves, valid rolls and ties; typecheck and isolated addon candidate. |
+| C-03C.2 | READY | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Shared validated contracts, atomic server conflict handling, compatible desktop bridge and automated end-to-end regressions; upload after logout, then load returned state at login. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
+| C-03C.3 | BLOCKED | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | C-03C.1/C-03C.2, verified WoW Forever event behavior, interrupted-roll handling, Lua 5.1 regressions and controlled game acceptance. |
 
 ### C-01: draft-session contract and limitations
 
@@ -452,3 +458,73 @@ Reopen/archive or update a raid on the test website, log out, sync and log in ag
 the removed raid must disappear and any selection requires fresh confirmation. Test
 wrong-guild/missing-helper warnings with disposable data. Verify pinned active-roll
 behavior only after C-03C exists; report results and errors, then clean up as above.
+
+### C-03C.1: roll rules, not live rolling
+
+- The isolated rule engine models officer-closed tier windows, online/present raid
+  eligibility, first valid 1-100 roll, absent or consumed hard reserves, consumed and
+  excluded picks, tied-player rerolls and officer-decided fallback. Ambiguous guest
+  names, malformed snapshots and empty tied rerolls stop rather than guess.
+- Lua 5.1 fixtures exercise those rules with mocked raid members. Confirmation marks
+  the reservation consumed in the controller's in-memory set immediately, but the
+  engine is not connected to WoW events, the UI, announcements, distribution or the
+  server and does not persist awards. **Do not use it to manage actual loot.**
+- A real raid roster/event adapter must recheck current presence and recognize localized
+  native roll messages. A later integration must pin the selected snapshot, keep the roll
+  window open until the officer closes it, preserve confirmed outcomes across reloads,
+  synchronize award and consumption state via logout, desktop sync and login, and surface conflicts. No assumption that
+  offline collectors can guarantee exclusive control is acceptable.
+- Automated Lua 5.1 tests and workspace typecheck passed. The isolated addon ZIP is a
+  development candidate with an unchanged TOC version, not a release. No game acceptance
+  was performed; the combined test remains deferred until the remaining checkpoints.
+
+### C-03C.2: offline confirmed awards and recovery
+
+- Award records are validated against the original locked snapshot. The server stores
+  awards transactionally, rejects conflicting controllers and duplicate consumption,
+  and accepts exact retries. Soft-pick revisions are tracked separately; editing a pick
+  does not consume its new revision. Website reserve rows show synced consumption.
+- The addon has a persistent pending queue and immediate local consumption, and the
+  desktop sends awards and requires exact server acknowledgement. This is foundation
+  code only: no game-facing action currently invokes award confirmation.
+- On reset, desktop retains the SavedVariables unchanged, receives the reset without
+  uploading pending awards, and reports a warning. At login the addon moves pre-reset
+  awards to a separate guild-scoped review queue; newer pending awards remain queued.
+  Run `/fs loot review` to inspect the local queues. After consulting an officer,
+  `/fs loot hold <award ID>` moves a conflicting pending award to review and
+  `/fs loot retry <award ID>` requeues a held award, both with confirmation. Pre-reset
+  awards cannot be reuploaded. Held awards still count as consumed locally, and neither
+  operation changes or overwrites the server's records.
+- Controller conflicts are detected only on upload. They stop the upload and retain
+  all pending records until an officer reviews them; a manual hold does not prove which
+  award was correct or create a server-side correction. Only one controller can upload
+  awards for a raid; explicit handoff and server-side correction remain future work.
+- Automated API production, desktop/web focused tests, Lua 5.1 addon regressions,
+  workspace typecheck and affected builds passed. A disposable API and simulated
+  SavedVariables were used for award transfer and reset recovery; its service stopped.
+  These tests do not establish WoW event behavior or manual game acceptance.
+- Desktop and addon builds are unsigned development candidates with unchanged component
+  versions; the deployment ZIP is likewise a development candidate, not a release.
+  No production service was changed. Do not publish any candidate.
+
+#### Deferred combined acceptance checklist
+
+1. After C-03C.2 recovery and C-03C.3 are complete, choose the final test candidates and
+   an isolated test server, test account, disposable client folder and Windows profile.
+   Never use real SavedVariables or production configuration.
+2. On the test website create a raid, link its lineup, add multiple tiers and an officer
+   hard reserve, then lock it. With the test client logged out, desktop-sync and log in;
+   verify raid identity, sync time and explicit selection confirmation.
+3. In a controlled raid, test absent/offline participants, priority tiers, first valid
+   native rolls, ties and manual closure. Verify only eligible rolls count and that the
+   addon announces the intended winner; confirm manual delivery before consumption.
+4. Repeat an item and verify locally consumed reservations are excluded. Log out, sync,
+   refresh the test website and log in on a second collector; confirm the correct
+   reservation revision is marked consumed. Exercise duplicate retries and conflicting
+   offline controllers; verify errors are visible and no awards are silently lost.
+5. Test reset/reconciliation only with disposable data: verify the desktop warning,
+   log in, inspect `/fs loot review`, and verify pre-reset awards cannot be retried.
+   Exercise conflicting-controller hold/retry and confirm records are retained. Report
+   exact actions, expected versus actual results and errors. Stop the test
+   services and remove only the explicitly created test data/profile; do not touch live
+   configuration. Game acceptance and release readiness remain pending that report.

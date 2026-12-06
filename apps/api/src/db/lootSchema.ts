@@ -94,3 +94,22 @@ export const lootLockHistory = sqliteTable("loot_lock_history", {
   snapshotJson: text("snapshot_json"),
   timestamp: integer("timestamp").notNull()
 }, (table) => [uniqueIndex("loot_lock_history_revision_idx").on(table.sessionId, table.revision)]);
+
+export const lootAwards = sqliteTable("loot_awards", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  snapshotRevision: integer("snapshot_revision").notNull(),
+  reservationId: text("reservation_id").notNull(),
+  reservationRevision: integer("reservation_revision").notNull(),
+  kind: text("kind", { enum: ["HARD", "SOFT"] }).notNull(),
+  itemId: integer("item_id").notNull(),
+  recipientGuid: text("recipient_guid").notNull(),
+  recipientName: text("recipient_name").notNull(),
+  controllerGuid: text("controller_guid").notNull(),
+  timestamp: integer("timestamp").notNull(),
+  guildName: text("guild_name").notNull(),
+  uploadedBy: text("uploaded_by").notNull()
+}, (table) => [
+  uniqueIndex("loot_awards_reservation_idx").on(table.sessionId, table.reservationId, table.reservationRevision),
+  index("loot_awards_guild_idx").on(table.guildName, table.sessionId)
+]);

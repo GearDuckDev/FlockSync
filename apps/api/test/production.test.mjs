@@ -33,9 +33,10 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
       }
       migrateDatabase(db);
       migrateDatabase(db);
-      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 12);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 13);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_sessions").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 0);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM loot_awards").get().n, 0);
       assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
       assert.ok(db.pragma("table_info(character_ownership_audit)").some((column) => column.name === "actor_id"));
       const columns = db.pragma("table_info(characters)").map((c) => c.name);
@@ -79,7 +80,7 @@ test("upgrading a prior loot-branch database preserves drafts and adopts main mi
       .run("audit", "kept", 1, "officer", "Officer", "CREATED", "Draft created", null, "{}", 100);
     migrateDatabase(db);
     migrateDatabase(db);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 13);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 14);
     assert.equal(db.prepare("SELECT name FROM loot_sessions WHERE id = ?").get("kept").name, "Raid");
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 1);
     assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
@@ -144,6 +145,7 @@ test("upgrading soft-reserve data adds lock tables without losing picks", async 
     migrateDatabase(db);
     assert.equal(db.prepare("SELECT item_id FROM loot_soft_reserves").get().item_id, 123);
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_lock_states").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM loot_awards").get().n, 0);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
   } finally {
     db.close();

@@ -58,6 +58,8 @@ export type { AttunementChain, AttunementStep } from "./attunements.js";
 
 export { AttendanceRecordSchema, LootRecordSchema } from "./ledger.js";
 export type { AttendanceRecord, LootRecord } from "./ledger.js";
+export { LootAwardSchema, LootAwardsSchema, LootAwardResetConflictSchema, LootAwardSyncSchema } from "./lootAwards.js";
+export type { LootAward, LootAwardSync } from "./lootAwards.js";
 
 export {
   LootReservationTierSchema, LootSessionDraftInputSchema, LootSessionDraftUpdateSchema,

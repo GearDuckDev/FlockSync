@@ -30,13 +30,35 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
   if (!parsed.ok) return log('ERROR', 0, parsed.error);
   const count = parsed.payload.characters.length;
 
-  const res = await apiSync(ctx.apiBaseUrl, ctx.token, parsed.payload);
+  let res = await apiSync(ctx.apiBaseUrl, ctx.token, parsed.payload);
+  let retainedAwards = 0;
+  if (!res.ok && res.databaseResetAt && parsed.payload.lootAwards?.length) {
+    const resetAt = res.databaseResetAt;
+    retainedAwards = parsed.payload.lootAwards.filter((award) => award.timestamp <= resetAt).length;
+    if (retainedAwards > 0) {
+      const { lootAwards: _oldAwards, sharedKillList, sharedKillObservations, ...rest } = parsed.payload;
+      res = await apiSync(ctx.apiBaseUrl, ctx.token, {
+        ...rest,
+        ...(parsed.payload.exportedAt > resetAt ? {
+          ...(sharedKillList === undefined ? {} : { sharedKillList }),
+          ...(sharedKillObservations === undefined ? {} : { sharedKillObservations }),
+        } : {}),
+      });
+      if (res.ok && (res.data.databaseResetAt === undefined || res.data.databaseResetAt < resetAt
+        || res.data.serverTimestamp < res.data.databaseResetAt)) {
+        return log('ERROR', count, 'Server did not confirm the database reset; pending loot awards remain untouched.');
+      }
+    }
+  }
   if (!res.ok) return log('ERROR', count, res.error);
 
   try {
     await writeFile(helperPathFor(file), serializeServerReturnToLua(res.data), 'utf8');
   } catch (err) {
     return log('ERROR', count, `Synced, but failed to write helper file: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (retainedAwards) {
+    return log('ERROR', count, `Reset response received; ${retainedAwards} pre-reset loot award(s) remain saved for officer review. No loot awards were uploaded during recovery. Log in to move them to the review queue, then log out and sync again.`);
   }
   const culled = res.data.culledCharacterGuids.length;
   const { craftersIndex, upcomingRaids, goalMatches } = res.data;
@@ -58,5 +80,10 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
         SNAPSHOT_GUILD_MISMATCH: 'a locked raid belongs to a different guild.',
       }[res.data.lootSync.reason]}`
       : `${res.data.lootSync.raids.length} locked loot raid(s) written to the helper; not yet usable in game.`;
-  return log('SUCCESS', count, `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot}`);
+  const awards = res.data.lootAwardSync === undefined
+    ? 'Server does not support confirmed loot awards yet.'
+    : res.data.lootAwardSync.status === 'UNAVAILABLE'
+      ? `Confirmed loot awards unavailable: ${res.data.lootAwardSync.reason}.`
+      : `${res.data.lootAwardSync.awards.length} confirmed loot award(s) returned.`;
+  return log('SUCCESS', count, `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot} ${awards}`);
 };

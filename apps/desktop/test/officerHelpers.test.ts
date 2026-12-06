@@ -135,6 +135,7 @@ test('snapshot arrays survive Lua serialization and sync writes the helper besid
   const server = createServer((request, response) => {
     assert.equal(request.url, '/api/sync');
     assert.equal(request.headers['x-flocksync-loot-snapshots'], '1');
+    assert.equal(request.headers['x-flocksync-loot-awards'], '1');
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {

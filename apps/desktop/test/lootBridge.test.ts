@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { LoginResponseSchema, LootSessionDraftSchema, RaidTeamSchema, ServerReturnPayloadSchema } from '@flocksync/shared-types';
+import { LoginResponseSchema, LootSessionDraftSchema, RaidTeamSchema, ServerReturnPayloadSchema, SoftReserveSchema } from '@flocksync/shared-types';
 import { syncFile } from '../src/main/syncService';
 import { luaToJs, parseLuaAssignment } from '../src/main/luaTable';
 
@@ -43,8 +43,9 @@ test('real API and desktop transfer and clear locked loot in an isolated helper 
     assert.ok(ready, 'Disposable API did not become ready');
     const call = async (path: string, method: string, body: unknown, token?: string): Promise<unknown> => {
       const response = await fetch(`${origin}/api${path}`, {
-        method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify(body),
+        method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       assert.ok(response.ok, `${path}: ${response.status} ${await response.clone().text()}`);
       return response.status === 204 ? undefined : await response.json() as unknown;
@@ -74,6 +75,9 @@ test('real API and desktop transfer and clear locked loot in an isolated helper 
       name: 'Raid', instanceName: 'Example', scheduledAt: 1800000000, tiers: [{ name: 'First', picks: 1 }],
     }, token));
     await call(`/loot/sessions/${raid.id}/raid-plan`, 'PUT', { raidTeamId: team.id, expectedRevision: null }, token);
+    const pick = SoftReserveSchema.parse(await call(`/soft-reserves/sessions/${raid.id}`, 'POST', {
+      characterGuid: 'one', tierName: 'First', itemId: 42,
+    }, token));
     await call(`/loot-locks/${raid.id}/lock`, 'POST', { expectedRevision: 0, reason: 'Ready to lock' }, token);
     const sent = await syncFile(file, context);
     assert.match(sent.message, /1 locked loot raid/);
@@ -82,10 +86,36 @@ test('real API and desktop transfer and clear locked loot in an isolated helper 
     assert.equal(first?.status, 'AVAILABLE');
     if (first?.status !== 'AVAILABLE') assert.fail('Expected locked raid');
     assert.equal(first.raids[0]?.snapshot.session.id, raid.id);
+    const award = {
+      id: 'controller:award:1', sessionId: raid.id, snapshotRevision: 1, reservationId: pick.id,
+      reservationRevision: pick.revision, kind: 'SOFT', itemId: 42, recipientGuid: 'one',
+      recipientName: 'One Person', controllerGuid: 'one', timestamp: now,
+    };
+    const source = await readFile(file, 'utf8');
+    const pendingSource = source.replace('FlockSyncDB = {', `FlockSyncDB = {
+      lootAwardQueues = { ["Guild"] = { {
+        id = "${award.id}", sessionId = "${award.sessionId}", snapshotRevision = 1,
+        reservationId = "${award.reservationId}", reservationRevision = ${award.reservationRevision},
+        kind = "SOFT", itemId = 42, recipientGuid = "one", recipientName = "One Person",
+        controllerGuid = "one", timestamp = ${now}
+      } } },`);
+    await writeFile(file, pendingSource);
+    assert.equal((await syncFile(file, context)).status, 'SUCCESS');
+    assert.deepEqual((await parseHelper()).lootAwardSync, { status: 'AVAILABLE', awards: [award] });
+    assert.equal((await syncFile(file, context)).status, 'SUCCESS', 'Retry is idempotent');
+    await writeFile(file, source);
     await call(`/loot-locks/${raid.id}/reopen`, 'POST', { expectedRevision: 1, reason: 'Reopen raid' }, token);
     assert.match((await syncFile(file, context)).message, /0 locked loot raid/);
     const next = (await parseHelper()).lootSync;
     assert.deepEqual(next, { status: 'AVAILABLE', raids: [] });
+    await writeFile(file, pendingSource);
+    await call('/admin/database/wipe', 'POST', undefined, token);
+    const recovery = await syncFile(file, context);
+    assert.equal(recovery.status, 'ERROR');
+    assert.match(recovery.message, /pre-reset loot award.*remain saved for officer review/i);
+    const resetHelper = await parseHelper();
+    assert.ok(resetHelper.databaseResetAt && resetHelper.databaseResetAt >= now);
+    assert.equal(await readFile(file, 'utf8'), pendingSource, 'Desktop must never remove pending awards');
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit');

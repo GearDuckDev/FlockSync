@@ -18,6 +18,9 @@ Serializer.lua
 Snapshot.lua
 LootSnapshotValidation.lua
 LootSnapshots.lua
+LootRollRules.lua
+LootAwardStore.lua
+LootAwardReview.lua
 Availability.lua
 Lockouts.lua
 Professions.lua

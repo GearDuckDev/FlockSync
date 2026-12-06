@@ -4,6 +4,8 @@ import { fetchRoster } from '../../lib/api';
 import { createHardReserve, fetchHardReserves, removeHardReserve } from '../../lib/apiHardReserves';
 import { cachedName, resolveNames } from '../../lib/wowheadNames';
 import { WowheadLink } from '../WowheadLink';
+import { useLootAwards } from './useLootAwards';
+import { isReserveConsumed } from './lootAwardStatus';
 
 const field = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm disabled:opacity-50';
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
@@ -21,6 +23,7 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [, setNameVersion] = useState(0);
+  const awards = useLootAwards(token, sessionId);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,11 +74,15 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
     <h3 className="font-semibold">Hard reserves</h3>
     <p className="text-sm text-slate-400">One recipient per item for this raid. Planning only: not synced or enforced in game.</p>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-    <button className={button} type="button" disabled={busy || loading} onClick={() => void load()}>Refresh reserves</button>
+    {awards.loading && <p className="text-sm text-slate-400">Loading confirmed award status...</p>}
+    {awards.error && <p role="alert" className="text-sm text-red-300">Award status unavailable: {awards.error}</p>}
+    <button className={button} type="button" disabled={busy || loading} onClick={() => { void load(); void awards.refresh(); }}>Refresh reserves</button>
     {loading ? <p role="status">Loading hard reserves…</p> : <ul className="space-y-2">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-center gap-3 text-sm">
         <WowheadLink entity={{ kind: 'item', id: row.itemId }} name={cachedName({ kind: 'item', id: row.itemId })} />
         <span>#{row.itemId} — {row.recipient.name}{row.recipient.kind === 'ROSTER' ? ` (${row.recipient.realm})` : ' (guest)'}</span>
+        {isReserveConsumed(awards.awards, 'HARD', row.id, 0) &&
+          <strong className="text-amber-300">Consumed after confirmed delivery</strong>}
         <button type="button" className={button} disabled={busy || loading} onClick={() => void remove(row)}>Remove</button>
       </li>)}
       {!rows.length && <li className="text-sm text-slate-400">No hard reserves yet.</li>}

@@ -15,6 +15,7 @@ import { db } from "../db/index.js";
 import { guildIdentity } from "../db/schema.js";
 import { KillSyncConflict } from "../services/killList.service.js";
 import { normalizeSyncRealms } from "../services/realmIdentity.js";
+import { LootAwardConflict, LootAwardResetConflict } from "../services/lootAwards.service.js";
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -33,6 +34,10 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "Invalid officer sync payload" });
     }
     const data = normalizeSyncRealms(parsed.data);
+    const includeLootAwards = request.headers["x-flocksync-loot-awards"] === "1";
+    if (data.lootAwards?.length && !includeLootAwards) {
+      return reply.code(400).send({ error: "Award sync capability is required when uploading awards." });
+    }
     const now = Math.floor(Date.now() / 1000);
     // Guild data is matched by guild name; entries may come from any server of a connected realm.
     if (data.sharedKillList?.length && (!data.collectorGuild
@@ -46,10 +51,15 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
 
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
-      result = await processOfficerSync(data, request.user, request.headers["x-flocksync-loot-snapshots"] === "1");
+      result = await processOfficerSync(data, request.user,
+        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards);
     } catch (error) {
-      if (!(error instanceof KillSyncConflict)) throw error;
-      request.log.warn({ by: request.user.id, error: error.message }, "Kill-list upload conflict");
+      if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)) throw error;
+      request.log.warn({ by: request.user.id, error: error.message }, "Sync upload conflict");
+      if (error instanceof LootAwardResetConflict) {
+        return reply.code(409).send({ error: error.message, code: "LOOT_AWARDS_RESET",
+          databaseResetAt: error.databaseResetAt });
+      }
       return reply.code(409).send({ error: error.message });
     }
     const addonReleases = releaseCatalog.cachedAddonReleases((error) => {

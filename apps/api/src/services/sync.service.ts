@@ -16,6 +16,7 @@ import { toTeam } from "./raids.service.js";
 import { linkedLoot } from "./raidLootLinks.service.js";
 import { publishIfLocked } from "./lootLocks.service.js";
 import { availableLootSync } from "./lootSync.service.js";
+import { listLootAwards, uploadLootAwards } from "./lootAwards.service.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -82,11 +83,13 @@ const freshCharacterAfterReset = (character: Character, resetAt: number): Charac
 export const processOfficerSync = async (
   payload: OfficerSyncPayload,
   actor: AuthUser,
-  includeLootSnapshots: boolean
+  includeLootSnapshots: boolean,
+  includeLootAwards: boolean
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
   db.transaction((transaction) => {
+    uploadLootAwards(transaction, payload.lootAwards ?? [], payload.collectorGuild?.name, actor, databaseResetAt, now);
     const identityChanges = new Set<string>();
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
       const currentGuild = transaction.select().from(guildIdentity).get();
@@ -210,17 +213,23 @@ export const processOfficerSync = async (
 
   const guild = db.select().from(guildIdentity).get();
   const sameGuild = guild && payload.collectorGuild && guild.name === payload.collectorGuild.name;
+  const lootSync = includeLootSnapshots || includeLootAwards
+    ? sameGuild && payload.collectorGuild ? availableLootSync(payload.collectorGuild.name) : {
+      status: "UNAVAILABLE" as const,
+      reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const
+    } : undefined;
   return {
     isAuthorizedOfficer: true,
     culledCharacterGuids: inactiveCharacters.map((character) => character.guid),
     serverTimestamp: now,
     databaseResetAt,
     ...(sameGuild ? { sharedKillList: listSharedKills(true), sharedKillObservations: listKillObservations() } : {}),
-    ...(includeLootSnapshots ? {
-      lootSync: sameGuild && payload.collectorGuild ? availableLootSync(payload.collectorGuild.name) : {
-        status: "UNAVAILABLE" as const,
-        reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const
-      }
+    ...(includeLootSnapshots && lootSync ? { lootSync } : {}),
+    ...(includeLootAwards && lootSync ? {
+      lootAwardSync: lootSync.status === "AVAILABLE" && payload.collectorGuild
+        ? { status: "AVAILABLE" as const, awards: listLootAwards(payload.collectorGuild.name) }
+        : { status: "UNAVAILABLE" as const, reason: lootSync.status === "UNAVAILABLE"
+          ? lootSync.reason : "GUILD_IDENTITY_REQUIRED" as const }
     } : {}),
     ...buildGuildSnapshot()
   };

@@ -12,6 +12,8 @@ local HELP = {
     { "/fs craft", "Guild Crafter Search" },
     { "/fs raid | schedule", "Your raid schedule" },
     { "/fs loot", "Review and select a locked loot raid (officers)" },
+    { "/fs loot review [page]", "Review local pending and pre-reset loot awards (officers)" },
+    { "/fs loot hold | retry <award ID>", "Hold or retry a local loot award after officer review" },
     { "/fs kill | kill add [player name]", "View kill lists or add a target (local preview)" },
     { "/fs killoptions", "Enable Kill List and configure your personal list" },
     { "/fs availability", "Set timezone, days and hours for group play" },
@@ -86,6 +88,15 @@ function ns.HandleSlashCommand(msg)
         return
     end
     local command = words[1] or ""
+    if command == "loot" and words[2] == "review" then
+        ns.ReviewLootAwards(words[3])
+        return
+    end
+    if command == "loot" and (words[2] == "hold" or words[2] == "retry") then
+        local id = (msg or ""):match("^%s*%S+%s+%S+%s+(%S+)%s*$")
+        ns.RequestLootAwardReviewAction(words[2], id)
+        return
+    end
     if command == "kill" then
         ns.KillSlash((msg or ""):match("^%s*%S+%s*(.-)%s*$") or "")
         return
