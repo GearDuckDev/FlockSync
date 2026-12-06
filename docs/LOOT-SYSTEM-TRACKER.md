@@ -4,7 +4,7 @@
 - Stage: LOCKED_LOOT_SNAPSHOTS
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED; current checkpoint is C-02B locked loot snapshots.
+- Implementation authorization: GRANTED; current checkpoint is C-03B addon snapshot selection.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -195,8 +195,8 @@ along with the other core decisions and feasibility findings.
 | C-01C | DONE | Officer-managed per-raid hard reserves. | API regression, migration/backup/restore/wipe tests, workspace typecheck, affected builds, isolated browser checks and refreshed candidate ZIP passed. Maintainer acceptance remains pending. |
 | C-02A | DONE | Live raid-plan link and member soft-reserve picks. | Permission/concurrency and lineup-change tests, isolated browser checks, builds and candidate ZIP. Maintainer acceptance remains pending; no character ownership or in-game enforcement. |
 | C-02B | DONE | Officer locking, automatically refreshed snapshots, and safe raid/loot deletion. | Automated checks and isolated browser checks passed; user reported it looks like it works. Detailed checklist and combined end-to-end acceptance remain pending. In-game imports remain a later checkpoint. |
-| C-03A | READY | Transfer locked snapshots to the collector's helper file; no game consumption or rolling yet. | Automated transport, compatibility and isolation tests, workspace typecheck, affected builds and test artifacts passed; combined maintainer acceptance remains deferred. Changes are uncommitted. |
-| C-03B | BLOCKED | Addon snapshot selection, freshness confirmation and active-roll reconciliation. | C-03A, validated Lua 5.1 behavior, safe stale/missing handling and controlled game acceptance. |
+| C-03A | DONE | Transfer locked snapshots to the collector's helper file; no game consumption or rolling yet. | Committed as `0dea6f7`; automated transport, compatibility and isolation tests passed. Combined maintainer acceptance remains deferred. |
+| C-03B | READY | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Lua 5.1 regression fixtures, typecheck and isolated addon candidates; actual game acceptance and integration with C-03C rolling remain pending. |
 | C-03C | BLOCKED | Addon rolling, announcements and confirmed awards. | C-03B and remaining gameplay decisions; Lua 5.1 regressions and controlled game acceptance. |
 
 ### C-01: draft-session contract and limitations
@@ -398,7 +398,7 @@ Maintainer test, possible now (not production):
   disposable data removed.
 - This checkpoint does not import loot in game or implement selection, stale confirmation,
   rolling or awards. C-03B/C and combined maintainer acceptance remain release/distribution
-  blockers. Prepare component versions only when a future commit is authorized.
+  blockers. This checkpoint was committed as `0dea6f7`.
 
 Combined maintainer test (deferred until the full feature is ready; never use production):
 
@@ -423,3 +423,32 @@ Combined maintainer test (deferred until the full feature is ready; never use pr
 5. Report candidate versions, actions, expected versus actual results, logs/errors and
    any unexpected behavior. Stop only the disposable services you started and remove
    only your explicitly created test files/data; leave real installations and data intact.
+
+### C-03B: addon selection and confirmation
+
+- `/fs loot` opens the Loot Raids tab. A same-guild authorized collector with officer
+  status can see every locked raid returned by the desktop sync. The tab displays the
+  sync time in local time and requires explicit confirmation on every selection; no
+  assumed stale-age threshold silently grants permission. Selection is session-only.
+- Missing, malformed, unavailable, pre-reset, future-dated or wrong-guild data is
+  rejected with a visible message. A changed helper payload invalidates confirmation;
+  removal clears the selection. Guild/authorization loss and database reset revoke
+  access. Only the desktop helper is used: loot snapshots are not broadcast to members.
+- A tested in-memory pinning contract keeps an active roll's original snapshot while
+  a newer one is loaded and requires confirmation of the replacement afterward.
+  There is **no actual roll implementation yet**: C-03C must integrate that contract,
+  validate all gameplay inputs and implement the separately approved contest rules.
+  Reload/logout ends this session-only state; active-roll recovery is still D-15.
+- Automated Lua 5.1 syntax and addon regressions and workspace typecheck passed.
+  Addon ZIPs are isolated development candidates using the existing version; they are
+  not release downloads. Game behavior and the combined checklist above are untested.
+  Prepare the changed main addon's TOC version only when a commit is authorized.
+
+For the deferred combined test, use the eventual final candidate bundle and safe setup
+above. After logout and successful desktop sync, log into the test game client as the
+authorized same-guild collector, open `/fs loot`, and check the locked raids and sync
+time. Select one and cancel, then select and confirm it; cancel must not select it.
+Reopen/archive or update a raid on the test website, log out, sync and log in again:
+the removed raid must disappear and any selection requires fresh confirmation. Test
+wrong-guild/missing-helper warnings with disposable data. Verify pinned active-roll
+behavior only after C-03C exists; report results and errors, then clean up as above.

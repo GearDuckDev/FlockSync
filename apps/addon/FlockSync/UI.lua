@@ -17,6 +17,7 @@ local TAB_LABELS = {
     lfg = "LFG Matcher",
     professions = "Professions & Goals",
     killlist = "Kill List",
+    loot = "Loot Raids",
 }
 
 local function isTabEnabled(name)
@@ -49,6 +50,7 @@ local function createWindow()
     tabs.Add("lfg", TAB_LABELS.lfg, 0, TAB_Y, 95, ns.BuildLfgPanel)
     tabs.Add("professions", TAB_LABELS.professions, 0, TAB_Y, 125, ns.BuildProfessionsPanel)
     tabs.Add("killlist", TAB_LABELS.killlist, 0, TAB_Y, 85, ns.BuildKillPanel)
+    tabs.Add("loot", TAB_LABELS.loot, 0, TAB_Y, 90, ns.BuildLootSnapshotsPanel)
     window.tabs = tabs
 
     -- Title bar, beside the close button, so it never covers panel content.

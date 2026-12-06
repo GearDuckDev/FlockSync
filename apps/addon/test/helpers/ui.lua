@@ -28,6 +28,7 @@ function methods:SetFrameLevel(value) self.frameLevel = value end
 function methods:GetFrameLevel() return self.frameLevel or 1 end
 function methods:SetFocus() self.focused = true end
 function methods:GetWidth() return self.width end
+function methods:GetParent() return self.parent end
 function methods:SetText(text)
     self.textValue = text
     if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end
