@@ -1,4 +1,4 @@
-## FlockSync 1.3.1
+## FlockSync 1.4.0
 
 ### Kill-list adds now include the last name
 - Adding a killer from the "Killed by an opposing player?" prompt now saves
@@ -30,13 +30,20 @@ with a full name, and all entries from 1.2.0 or earlier, are unaffected.
 - Changing a guild target's reason, or removing it from the guild list, still
   needs an officer or the target's author.
 
+### Sorted, searchable kill list
+- The Kill List tab is now sorted alphabetically by first name (then last
+  name).
+- A **Search name** box beside **Add target** filters the list as you type.
+  Any part of a name matches, ignoring capitals, e.g. `quinn` finds
+  "Zara Quinn". Clear the box to see everyone again.
+
 Other 1.3.0 features are unchanged: in-sight alerts from enemy nameplates,
 click-to-target popup and sound, the local skull icon, the killer prompt only
 outside battlegrounds/arenas, and personal per-character win/loss records that
 are never synced to the guild.
 
 ### Upgrade instructions
-1. Members: exit WoW and install **FlockSync 1.3.1** from
+1. Members: exit WoW and install **FlockSync 1.4.0** from
    **FlockSync-Raider-Only.zip** or CurseForge. Extract the `FlockSync` folder
    directly into the client's `Interface\AddOns` and keep your SavedVariables.
 2. Collectors: exit WoW and install **FlockSync-Addon-Bundle.zip** into the
@@ -73,7 +80,7 @@ login.
 ### Component versions
 | Component | Version | Status |
 | --- | --- | --- |
-| Main addon | **1.3.1** | Updated; full names, guild/personal killer adds, list changes in Edit |
+| Main addon | **1.4.0** | Updated; full names, guild/personal killer adds, list changes in Edit, sorted/searchable list |
 | AppHelper | **1.0.0** | Unchanged; reinstall not required |
 | Desktop | **1.1.0** | Unchanged; reinstall not required |
 | API/web | **1.1.1** | Unchanged; no redeploy required |
@@ -82,24 +89,25 @@ login.
 
 ### Channel and publication
 Prepare one GitHub release on the normal **Release** channel, tagged
-**v1.3.1** and titled **FlockSync 1.3.1**, with **Set as a pre-release**
+**v1.4.0** and titled **FlockSync 1.4.0**, with **Set as a pre-release**
 unchecked and all six assets attached. Only the main addon has a newer
 component version, so Desktop and server update checks will not notify.
-Publish the main addon ZIP separately on CurseForge as **1.3.1** (Release).
+Publish the main addon ZIP separately on CurseForge as **1.4.0** (Release).
 
 ### Verification and acceptance
 Lua 5.1 addon tests passed 21/21 and every addon module compiled. A new
 regression test simulates Forever returning only the first name from
 `UnitName`; it fails without the fix and passes with it. New tests cover the
 death prompt's **Add to guild** / **Personal only** buttons and ticking or
-unticking lists on existing entries in the Edit window. Workspace typecheck
-passed. The complete bundle and manifest were built with
-`package-release.ps1 -ReleaseVersion 1.3.1`. These 1.3.1 changes have not yet
-been confirmed in game; see
+unticking lists on existing entries in the Edit window. Another test checks
+first-name sorting across realms (it fails with the old realm-first order) and
+the name search. Workspace typecheck passed. The complete bundle and manifest
+were built with `package-release.ps1 -ReleaseVersion 1.4.0`. These 1.4.0
+changes have not yet been confirmed in game; see
 [kill-list encounter acceptance](./RELEASES.md#kill-list-encounter-candidate-acceptance).
 
 ### Maintainer / next-agent handoff
-`v1.3.1` is prepared locally but not committed, tagged or published.
+`v1.4.0` is prepared locally but not committed, tagged or published.
 On Forever, `UnitName` returns only a character's first name; use
 `GetUnitName(unit, true)` and strip any `-Realm` suffix for kill-list names.
 Kill-list detection is event-driven (nameplates and unit events), never a

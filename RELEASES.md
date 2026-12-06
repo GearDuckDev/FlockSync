@@ -9,10 +9,10 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.3.1` (packaged; not yet published) |
+| Combined GitHub tag | `v1.4.0` (packaged; not yet published) |
 | Desktop | `1.1.0` (unchanged) |
 | API + web / server | `1.1.1` (unchanged) |
-| Main addon | `1.3.1` (updated) |
+| Main addon | `1.4.0` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
 | Shared types | `1.1.0` (unchanged) |
 | Root package | `1.0.0` |
@@ -26,9 +26,11 @@ installed version with their own manifest entry, never with the bundle tag.
 - The death prompt offers **Add to guild** or **Personal only** for unlisted
   killers. The Edit window can tick/untick Guild Shared and Personal on
   existing entries (`ns.UpdateKillTarget`); at least one list stays ticked.
+- The Kill List tab sorts by name (first name first, ignoring case/realm) and
+  has a name search box that filters as you type.
 - Only the main addon changed. The previous combined release is `v1.3.0`. The
-  complete `v1.3.1` bundle is built with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.3.1`.
+  complete `v1.4.0` bundle is built with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.4.0`.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
@@ -389,7 +391,9 @@ No server deployment, live restart, or complete-release packaging is needed.
    Repeat inside a battleground/arena: no death/add prompt should appear.
    Then open **Edit** on an existing personal entry: tick **Guild Shared** to
    share it, untick **Personal** to remove only the personal copy, and confirm
-   unticking both is refused.
+   unticking both is refused. On the Kill List tab, confirm names are in
+   first-name A-Z order and that typing part of a name in **Search name**
+   shows only matching entries.
 7. Check personal totals and the rounded win percentage (e.g. 2W/1L = 67%).
    Reload/relog: totals persist. Switch characters and check they remain
    separate. A guildmate's received history must not alter their own totals;

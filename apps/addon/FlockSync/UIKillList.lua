@@ -50,6 +50,15 @@ function ns.BuildKillPanel(parent)
     notice:SetText("Guild Shared sends on save. Any online guild member may edit or remove shared targets. Old drafts need Publish.")
     local add = ns.AddPanelButton(panel, "Add target", 110, function() ns.OpenKillEditor() end)
     add:SetPoint("TOPLEFT", 20, -45)
+    panel.search = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+    panel.search:SetSize(150, 20)
+    panel.search:SetPoint("TOPLEFT", 148, -46)
+    panel.search:SetAutoFocus(false)
+    panel.search:SetScript("OnEscapePressed", panel.search.ClearFocus)
+    panel.search:SetScript("OnEnterPressed", panel.search.ClearFocus)
+    local hint = ns.AddPanelText(panel.search, "GameFontDisableSmall")
+    hint:SetPoint("LEFT", 2, 0)
+    hint:SetText("Search name")
     local settings = ns.AddPanelButton(panel, "Settings", 90, function() ns.OpenOptions("killlist") end)
     settings:SetPoint("TOPRIGHT", -20, -45)
     local status = ns.AddPanelText(panel, "GameFontHighlightSmall", 400)
@@ -95,12 +104,29 @@ function ns.BuildKillPanel(parent)
             row.record:SetText(ns.KillPersonalText(item.entry))
         end,
     })
+    panel.list = list
     function panel.Refresh()
         local entries = ns.KillEntries()
-        list.SetItems(entries)
-        status:SetText(#entries == 0 and "No visible entries. Use Add target or /fs kill add."
-            or (#entries .. " entries. Edits and removal apply to one list only."))
+        local query = (panel.search:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        hint:SetShown(query == "")
+        local shown = entries
+        if query ~= "" then
+            shown = {}
+            for _, item in ipairs(entries) do
+                if tostring(item.entry.name or ""):lower():find(query, 1, true) then shown[#shown + 1] = item end
+            end
+        end
+        list.SetItems(shown)
+        if #entries == 0 then
+            status:SetText("No visible entries. Use Add target or /fs kill add.")
+        elseif query ~= "" then
+            status:SetText(#shown == 0 and "No names match your search."
+                or (#shown .. " of " .. #entries .. " entries match."))
+        else
+            status:SetText(#entries .. " entries. Edits and removal apply to one list only.")
+        end
     end
+    panel.search:SetScript("OnTextChanged", function() if panel:IsVisible() then panel.Refresh() end end)
     ns.OnKillListChanged(function() if panel:IsVisible() then panel.Refresh() end end)
     return panel
 end

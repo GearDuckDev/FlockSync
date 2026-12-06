@@ -78,6 +78,22 @@ assert(dialog.shared.enabled and dialog.personal.enabled, "Existing entries can 
 assert(dialog.shared:GetChecked() and dialog.personal:GetChecked(), "Edit shows every list the target is on")
 dialog:Hide()
 assert(row.name:GetText() == "Enemy Mixed Case", "List shows the full name without a realm suffix")
+assert(ns.SaveKillTarget("zara Quinn", "1", "", false, true))
+assert(ns.SaveKillTarget("aaron Bell", "2", "", false, true), "Other-realm entry checks name-first sorting")
+local names = {}
+for _, item in ipairs(ns.KillEntries()) do names[#names + 1] = item.entry.name end
+assert(table.concat(names, ",") == "Aaron Bell,Enemy Mixed Case,Enemy Mixed Case,Zara Quinn",
+    "Kill list sorts alphabetically by first name")
+local killPanel = ui.find(function(w) return w.search ~= nil and w.list ~= nil and w.list.rows[1].history ~= nil end)
+killPanel.search:SetText("  QUINN ")
+assert(#killPanel.list.items == 1 and killPanel.list.items[1].entry.name == "Zara Quinn",
+    "Search filters by any part of the name, ignoring case and spaces")
+killPanel.search:SetText("nobody")
+assert(#killPanel.list.items == 0)
+killPanel.search:SetText("")
+assert(#killPanel.list.items == 4, "Clearing search shows every entry again")
+for _, key in ipairs({ "1\031zara quinn", "2\031aaron bell" }) do ns.KillStore("personal")[key] = nil end
+ns.KillListChanged()
 ui.click(row.history)
 local history = ui.find(function(w) return w.footer ~= nil and w.list ~= nil end)
 assert(history:IsShown() and history.footer:GetText():find("No verified battles"))

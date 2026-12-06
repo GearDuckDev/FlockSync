@@ -82,9 +82,12 @@ function ns.KillEntries()
             end
         end
     end
+    -- Names are "First Last", so this orders by first name, then last name.
     table.sort(result, function(a, b)
-        if a.key == b.key then return a.destination < b.destination end
-        return a.key < b.key
+        local nameA, nameB = tostring(a.entry.name or ""):lower(), tostring(b.entry.name or ""):lower()
+        if nameA ~= nameB then return nameA < nameB end
+        if a.key ~= b.key then return a.key < b.key end
+        return a.destination < b.destination
     end)
     return result
 end
