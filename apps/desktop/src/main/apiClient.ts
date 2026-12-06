@@ -52,7 +52,10 @@ export const apiSync = async (
 ): Promise<ApiResult<ServerReturnPayload>> => {
   const res = await request(`${base(apiBaseUrl)}/api/sync`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: {
+      'content-type': 'application/json', authorization: `Bearer ${token}`,
+      'x-flocksync-loot-snapshots': '1',
+    },
     body: JSON.stringify({ ...payload, includeHelperReleases: true }),
   });
   if (!res.ok) return res;

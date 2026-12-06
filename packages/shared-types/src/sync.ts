@@ -5,6 +5,7 @@ import { AddonReleaseCatalogSchema } from "./releases.js";
 import { GuildIdentitySchema } from "./guild.js";
 import { SharedKillListSchema } from "./killList.js";
 import { KillObservationsSchema } from "./killObservations.js";
+import { LootSyncSchema } from "./lootSnapshots.js";
 
 const CollectorGuildSchema = GuildIdentitySchema;
 const LegacyCharacterLinkSchema = z.object({
@@ -83,7 +84,8 @@ export const ServerReturnPayloadSchema = z.object({
   sharedKillObservations: KillObservationsSchema.optional(),
   characterLinks: z.array(LegacyCharacterLinkSchema).optional(),
   addonReleases: AddonReleaseCatalogSchema.optional(),
-  helperReleases: AddonReleaseCatalogSchema.optional()
+  helperReleases: AddonReleaseCatalogSchema.optional(),
+  lootSync: LootSyncSchema.optional()
 }).strict();
 
 export type ServerReturnPayload = z.infer<typeof ServerReturnPayloadSchema>;

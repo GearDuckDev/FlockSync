@@ -78,9 +78,9 @@ export {
   SoftReserveSessionSchema, SoftReserveParamsSchema
 } from "./softReserves.js";
 export type { SoftReserve, SoftReserveCreate, SoftReserveUpdate, SoftReserveSession } from "./softReserves.js";
-export { LootSnapshotSchema, LootLockStateSchema, LootLockActionSchema, LootLockHistorySchema } from "./lootSnapshots.js";
+export { LootSnapshotSchema, LootLockStateSchema, LootLockActionSchema, LootLockHistorySchema, LootSyncSchema } from "./lootSnapshots.js";
 export { LockedOverrideFields } from "./lockedOverride.js";
-export type { LootSnapshot, LootLockState } from "./lootSnapshots.js";
+export type { LootSnapshot, LootLockState, LootSync } from "./lootSnapshots.js";
 
 export { OfficerTaskInputSchema, OfficerTaskSchema, TaskStatusEnum } from "./tasks.js";
 export type { OfficerTask, OfficerTaskInput, TaskStatus } from "./tasks.js";

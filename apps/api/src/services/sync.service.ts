@@ -15,6 +15,7 @@ import { listSharedKills, upsertSharedKills } from "./killList.service.js";
 import { toTeam } from "./raids.service.js";
 import { linkedLoot } from "./raidLootLinks.service.js";
 import { publishIfLocked } from "./lootLocks.service.js";
+import { availableLootSync } from "./lootSync.service.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -80,7 +81,8 @@ const freshCharacterAfterReset = (character: Character, resetAt: number): Charac
 
 export const processOfficerSync = async (
   payload: OfficerSyncPayload,
-  actor: AuthUser
+  actor: AuthUser,
+  includeLootSnapshots: boolean
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
@@ -214,6 +216,12 @@ export const processOfficerSync = async (
     serverTimestamp: now,
     databaseResetAt,
     ...(sameGuild ? { sharedKillList: listSharedKills(true), sharedKillObservations: listKillObservations() } : {}),
+    ...(includeLootSnapshots ? {
+      lootSync: sameGuild && payload.collectorGuild ? availableLootSync(payload.collectorGuild.name) : {
+        status: "UNAVAILABLE" as const,
+        reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const
+      }
+    } : {}),
     ...buildGuildSnapshot()
   };
 };

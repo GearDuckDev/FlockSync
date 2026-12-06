@@ -48,5 +48,15 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
   const snapshot = missing.length > 0
     ? `Server omitted snapshot fields (${missing.join(', ')}). Redeploy the API with the latest deployment package.`
     : `Snapshot: ${craftersIndex?.length} crafter recipes, ${upcomingRaids?.length} raid teams, ${goalMatches?.length} goal items.`;
-  return log('SUCCESS', count, `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot}`);
+  const loot = res.data.lootSync === undefined
+    ? 'Server does not support locked loot snapshots yet.'
+    : res.data.lootSync.status === 'UNAVAILABLE'
+      ? `Locked loot snapshots unavailable: ${{
+        GUILD_MISMATCH: 'collector guild does not match the server.',
+        GUILD_IDENTITY_REQUIRED: 'guild identity is missing.',
+        SNAPSHOT_GUILD_UNKNOWN: 'a locked raid has no guild identity; an officer must reopen and lock it again.',
+        SNAPSHOT_GUILD_MISMATCH: 'a locked raid belongs to a different guild.',
+      }[res.data.lootSync.reason]}`
+      : `${res.data.lootSync.raids.length} locked loot raid(s) written to the helper; not yet usable in game.`;
+  return log('SUCCESS', count, `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot}`);
 };

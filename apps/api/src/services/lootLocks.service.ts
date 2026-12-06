@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { LootLockStateSchema, type AuthUser, type LootLockState } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { lootLockHistory, lootLockStates, lootSessions } from "../db/schema.js";
+import { guildIdentity, lootLockHistory, lootLockStates, lootSessions } from "../db/schema.js";
 import { buildLootSnapshot } from "./lootSnapshotBuilder.js";
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -49,7 +49,12 @@ export const publishLootState = (
   actor: AuthUser, reason: string
 ): boolean => {
   const previous = lockRow(tx, id);
-  const snapshot = status === "LOCKED" ? buildLootSnapshot(tx, id) : undefined;
+  const built = status === "LOCKED" ? buildLootSnapshot(tx, id) : undefined;
+  const currentGuild = tx.select().from(guildIdentity).get();
+  const boundGuild = previous?.status === "LOCKED"
+    ? lockState(tx, id).snapshot?.guild
+    : currentGuild ? { name: currentGuild.name, realm: currentGuild.realm } : undefined;
+  const snapshot = built && { ...built, ...(boundGuild ? { guild: boundGuild } : {}) };
   if (status === "LOCKED" && !snapshot) return false;
   const revision = (previous?.revision ?? 0) + 1;
   tx.insert(lootLockStates).values({ sessionId: id, status, revision }).onConflictDoUpdate({

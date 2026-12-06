@@ -3,9 +3,11 @@ import { HardReserveSchema } from "./hardReserves.js";
 import { LootSessionDraftSchema } from "./lootSessions.js";
 import { RaidTeamSchema } from "./raids.js";
 import { SoftReserveSchema } from "./softReserves.js";
+import { GuildIdentitySchema } from "./guild.js";
 
 export const LootSnapshotSchema = z.object({
   session: LootSessionDraftSchema,
+  guild: GuildIdentitySchema.optional(),
   raidTeam: RaidTeamSchema,
   characters: z.array(z.object({
     guid: z.string().min(1), name: z.string().min(1), realm: z.string().min(1)
@@ -15,6 +17,20 @@ export const LootSnapshotSchema = z.object({
   hardReserves: z.array(HardReserveSchema)
 }).strict();
 export type LootSnapshot = z.infer<typeof LootSnapshotSchema>;
+export const LootSyncSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("AVAILABLE"),
+    raids: z.array(z.object({
+      revision: z.number().int().positive(),
+      snapshot: LootSnapshotSchema
+    }).strict())
+  }).strict(),
+  z.object({
+    status: z.literal("UNAVAILABLE"),
+    reason: z.enum(["GUILD_IDENTITY_REQUIRED", "GUILD_MISMATCH", "SNAPSHOT_GUILD_UNKNOWN", "SNAPSHOT_GUILD_MISMATCH"])
+  }).strict()
+]);
+export type LootSync = z.infer<typeof LootSyncSchema>;
 export const LootLockStateSchema = z.object({
   status: z.enum(["DRAFT", "LOCKED", "ARCHIVED"]),
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),

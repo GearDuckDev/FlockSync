@@ -46,7 +46,7 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
 
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
-      result = await processOfficerSync(data, request.user);
+      result = await processOfficerSync(data, request.user, request.headers["x-flocksync-loot-snapshots"] === "1");
     } catch (error) {
       if (!(error instanceof KillSyncConflict)) throw error;
       request.log.warn({ by: request.user.id, error: error.message }, "Kill-list upload conflict");

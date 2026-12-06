@@ -119,6 +119,7 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-09 | 2026-12-06 | D-05, visibility | Officers/admins lock; officer overrides require a reason and create updated snapshots. Changes to a linked raid plan automatically update locked snapshots; picks for characters no longer on the plan are excluded. Signed-in members can see locked hard reserves. Roster removal automatically excludes affected soft picks with an officer reason; guest hard reserves remain. |
 | L-10 | 2026-12-06 | Raid/loot deletion | Raid plans and dated loot raids are separate; each dated loot raid links to one plan. When deleting a plan with linked loot raids, the officer chooses once to move all to another plan or archive all; cancel leaves everything unchanged. Loot raids can be archived independently without changing the plan. Archiving retains history. |
 | L-11 | 2026-12-06 | C-02B acceptance | User reported "that all looks like it works" and requested a combined end-to-end test after further work. Individual checklist steps and game acceptance were not separately confirmed. |
+| L-12 | 2026-12-06 | D-05 / bridge | Sync all locked raids; select the active raid in game. Show last sync time and require officer confirmation before using a potentially stale snapshot. If a newer snapshot is loaded during a roll, finish that roll with its original snapshot, then use the update. |
 
 ## Boundaries and implementation implications
 
@@ -194,7 +195,9 @@ along with the other core decisions and feasibility findings.
 | C-01C | DONE | Officer-managed per-raid hard reserves. | API regression, migration/backup/restore/wipe tests, workspace typecheck, affected builds, isolated browser checks and refreshed candidate ZIP passed. Maintainer acceptance remains pending. |
 | C-02A | DONE | Live raid-plan link and member soft-reserve picks. | Permission/concurrency and lineup-change tests, isolated browser checks, builds and candidate ZIP. Maintainer acceptance remains pending; no character ownership or in-game enforcement. |
 | C-02B | DONE | Officer locking, automatically refreshed snapshots, and safe raid/loot deletion. | Automated checks and isolated browser checks passed; user reported it looks like it works. Detailed checklist and combined end-to-end acceptance remain pending. In-game imports remain a later checkpoint. |
-| C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
+| C-03A | READY | Transfer locked snapshots to the collector's helper file; no game consumption or rolling yet. | Automated transport, compatibility and isolation tests, workspace typecheck, affected builds and test artifacts passed; combined maintainer acceptance remains deferred. Changes are uncommitted. |
+| C-03B | BLOCKED | Addon snapshot selection, freshness confirmation and active-roll reconciliation. | C-03A, validated Lua 5.1 behavior, safe stale/missing handling and controlled game acceptance. |
+| C-03C | BLOCKED | Addon rolling, announcements and confirmed awards. | C-03B and remaining gameplay decisions; Lua 5.1 regressions and controlled game acceptance. |
 
 ### C-01: draft-session contract and limitations
 
@@ -369,6 +372,54 @@ Maintainer test, possible now (not production):
 5. Reopen one locked raid and confirm members can edit their own picks again. Archive a
    loot raid independently and confirm its raid plan remains. Report the browser, results,
    any errors and unexpected behavior.
-6. Stop the disposable services and remove only the test directory/data you created. Game
-   testing is deferred: no desktop bridge, addon import, roll or award enforcement exists
-   yet. These remain release/distribution blockers; do not test against SavedVariables.
+6. Stop the disposable services and remove only the test directory/data you created. At
+   C-02B, game testing was deferred: addon import, roll and award enforcement were not
+   implemented. Do not test against real SavedVariables.
+
+### C-03A: locked snapshot transport and combined test handoff
+
+- An opted-in desktop receives all locked raids and writes them to the helper file. Draft
+  and archived raids are excluded. Older desktops receive the original response shape;
+  a newer desktop reports when an older server lacks loot support. Regular sync continues
+  even when loot is unavailable, and the previous helper loot is not retained.
+- A locked snapshot keeps the guild identity from when it was locked, even after updates.
+  If a snapshot has no guild binding, sync reports it as unavailable: an officer must
+  verify the server guild and the raid's intended guild before reopening and relocking it.
+  A snapshot bound to a different guild also blocks loot transfer; do not relock it under
+  another guild without verifying that the raid and its data belong there. Guild matching
+  follows the existing name-based connected-realm behavior.
+- Workspace typecheck, the API production suite (33 tests), desktop bridge/helper/contract/
+  watcher tests (13 tests), and affected API/shared/desktop builds passed. A disposable
+  real API-to-desktop test verified transfer and clearing after reopening. The refreshed
+  server ZIP was checked for matching changed source hashes and excluded sensitive paths.
+  Isolated unsigned desktop installer and portable test candidates were built; the
+  packaged main bundle matched the built output. These candidates retain the old desktop
+  version and are not release downloads. Temporary test services were stopped and their
+  disposable data removed.
+- This checkpoint does not import loot in game or implement selection, stale confirmation,
+  rolling or awards. C-03B/C and combined maintainer acceptance remain release/distribution
+  blockers. Prepare component versions only when a future commit is authorized.
+
+Combined maintainer test (deferred until the full feature is ready; never use production):
+
+1. Use the final test candidate server package and desktop build provided in the handoff,
+   plus the matching future addon candidates. Set up a separate test server, disposable
+   database, backup storage, officer/member accounts, isolated Windows user profile and
+   WoW-like client/account directory. Follow [DEPLOYMENT.md](../DEPLOYMENT.md); do not use
+   real configuration or SavedVariables.
+2. On the test website, create a raid plan and loot raid, assign test characters, add
+   tiered picks and a guest hard reserve, then lock it as an officer. Confirm member
+   visibility and that member edits are blocked while locked. Verify officer overrides,
+   revision updates, reopening and safe plan move/archive behavior.
+3. With the test client logged out, sync using the candidate desktop and test account.
+   Confirm the log reports the locked raid count and the disposable helper file contains
+   the locked snapshots. Reopen or archive a raid and sync again: its old snapshot should
+   no longer be present. If guild binding is unknown or mismatched, confirm the explicit
+   warning and no partial loot transfer; verify the guild before any reopen/relock.
+4. Once C-03B/C candidates exist, log into the test game client and verify raid selection,
+   last-sync display, stale confirmation and an update during an active roll. Then verify
+   tier eligibility, announcements and confirmed awards against the finalized gameplay
+   decisions. These game behaviors do not exist at C-03A and cannot yet pass acceptance.
+5. Report candidate versions, actions, expected versus actual results, logs/errors and
+   any unexpected behavior. Stop only the disposable services you started and remove
+   only your explicitly created test files/data; leave real installations and data intact.

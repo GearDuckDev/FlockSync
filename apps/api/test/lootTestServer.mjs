@@ -55,12 +55,13 @@ export const startLootTestServer = async (context) => {
     }
     assert.ok(ready, output);
   };
-  const call = async (method, path, token, body) => {
+  const call = async (method, path, token, body, extraHeaders = {}) => {
     const response = await fetch(`${origin}${path}`, {
       method,
       headers: {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(body === undefined ? {} : { "content-type": "application/json" })
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...extraHeaders
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
