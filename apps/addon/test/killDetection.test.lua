@@ -123,12 +123,12 @@ foreign.units.nameplate7.enemy, foreign.units.nameplate7.faction = false, "Horde
 net.now = net.now + 60
 foreign:fire("UNIT_FACTION", "nameplate7")
 assert(foreign.sounds == 3, "Opposing faction is detectable when the hostile flag is false")
-foreign.units.nameplate7.name = "Unlisted Enemy"
+foreign.units.nameplate7.name, foreign.units.nameplate7.fullName = "Unlisted Enemy", "Unlisted Enemy-OtherRealm"
 net.now = net.now + 60
 foreign:fire("UNIT_HEALTH", "nameplate7")
 assert(foreign.sounds == 3, "Fallback hostility never enables alerts for unlisted enemies")
 net:drain()
-foreign.units.nameplate7.name = "Cross Enemy"
+foreign.units.nameplate7.name, foreign.units.nameplate7.fullName = "Cross Enemy", "Cross Enemy-OtherRealm"
 foreign:fire("PLAYER_ENTERING_WORLD")
 net:drain()
 assert(foreign.sounds == 4, "Entering the world scans already-visible units without waiting for a new nameplate event")

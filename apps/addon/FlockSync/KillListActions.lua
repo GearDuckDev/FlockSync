@@ -54,6 +54,45 @@ function ns.SaveKillTarget(name, realm, note, shared, personal)
     return true
 end
 
+local function listItem(destination, key)
+    local store = ns.KillStore(destination)
+    local entry = store and store[key]
+    if entry and not entry.deleted then return { key = key, destination = destination, entry = entry } end
+end
+function ns.KillTargetLists(item)
+    local state = ns.GetKillState()
+    return listItem("shared", item.key), state and state.personalEnabled and listItem("personal", item.key) or nil
+end
+function ns.UpdateKillTarget(item, note, shared, personal)
+    if not ready() then return fail("Complete setup and enable Kill List first.") end
+    if type(shared) ~= "boolean" or type(personal) ~= "boolean" then return fail("Select Shared, Personal, or both.") end
+    if not shared and not personal then return fail("Tick at least one list, or use Remove.") end
+    local sharedItem, personalItem = ns.KillTargetLists(item)
+    if not sharedItem and not personalItem then return fail("Target changed or is no longer available.") end
+    local target, message = ns.ValidateKillTarget(item.entry.name, item.entry.realm, note)
+    if not target then return fail(message) end
+    -- Check every permission first so a refusal leaves both lists unchanged.
+    if sharedItem and (not shared or sharedItem.entry.note ~= target.note)
+        and not ns.CanChangeKill(sharedItem, not shared) then
+        return fail("Only an officer or the target's author can change this guild target.")
+    end
+    if shared and not sharedItem and not ns.KillStore("shared") then
+        return fail("Wait for your guild information before adding a guild-shared target.")
+    end
+    if (shared and not sharedItem) or (personal and not personalItem) then
+        local ok, err = ns.SaveKillTarget(target.name, target.realm, target.note,
+            shared and not sharedItem, personal and not personalItem)
+        if not ok then return false, err end
+    end
+    for _, pair in ipairs({ { sharedItem, shared }, { personalItem, personal } }) do
+        local existing, keep = pair[1], pair[2]
+        if existing and (not keep or existing.entry.note ~= target.note) then
+            local ok, err = ns.ChangeKillTarget(existing, keep and target.note or "", not keep)
+            if not ok then return false, err end
+        end
+    end
+    return true
+end
 function ns.ChangeKillTarget(item, note, removing)
     if not ready() then return fail("Complete setup and enable Kill List first.") end
     if item.destination == "personal" and not ns.GetKillState().personalEnabled then

@@ -65,8 +65,11 @@ local function create()
     frame.feedback:SetHeight(52)
     frame.ok = ns.AddPanelButton(frame, "OK", 100, function()
         local ok, message
-        if frame.item then
-            ok, message = ns.ChangeKillTarget(frame.item, frame.note:GetText(), frame.removing)
+        if frame.item and frame.removing then
+            ok, message = ns.ChangeKillTarget(frame.item, frame.note:GetText(), true)
+        elseif frame.item then
+            ok, message = ns.UpdateKillTarget(frame.item, frame.note:GetText(),
+                frame.shared:GetChecked() == true, frame.personal:GetChecked() == true)
         else
             ok, message = ns.SaveKillTarget(frame.name:GetText(), frame.targetRealm,
                 frame.note:GetText(), frame.shared:GetChecked() == true, frame.personal:GetChecked() == true)
@@ -78,15 +81,16 @@ local function create()
     cancel:SetPoint("BOTTOMRIGHT", -20, 16)
     function frame.Validate()
         local target, message = ns.ValidateKillTarget(frame.name:GetText(), frame.targetRealm, frame.note:GetText())
-        local selected = frame.shared:GetChecked() == true or frame.personal:GetChecked() == true
+        local selected = frame.removing or frame.shared:GetChecked() == true or frame.personal:GetChecked() == true
         frame.ok:SetEnabled(target ~= nil and selected and ns.KillListEnabled())
         if not frame.targetRealm then message = "Server id unavailable for this character; /reload and try again."
-        elseif not selected then message = "Select Shared, Personal, or both to enable OK."
+        elseif not selected then
+            message = frame.item and "Tick at least one list, or use Remove." or "Select Shared, Personal, or both to enable OK."
         elseif not ns.KillListEnabled() then message = "Enable Kill List with /fs killoptions first."
         elseif target then
             message = frame.removing and "Confirm removal from this list only."
                 or (ns.KillTextLength(target.note) .. "/500 characters"
-                    .. (not frame.item and frame.shared:GetChecked() and " - sends to guild on save" or ""))
+                    .. (frame.shared:GetChecked() and not frame.wasShared and " - sends to guild on save" or ""))
         end
         frame.feedback:SetText(message or "")
     end
@@ -106,15 +110,22 @@ function ns.OpenKillEditor(item, removing, target)
     dialog.item, dialog.removing, dialog.guild = item, removing == true, ns.KillGuildKey()
     local entry = item and item.entry or target or {}
     dialog.targetRealm = (item or target) and entry.realm or ns.GetPlayerRealm()
-    dialog.TitleText:SetText(removing and "Remove target?" or (item and "Edit reason" or "Add kill-list target"))
+    dialog.TitleText:SetText(removing and "Remove target?" or (item and "Edit target" or "Add kill-list target"))
     dialog.name:SetText(entry.name or "")
     dialog.note:SetText(entry.note or "")
     dialog.name:SetEnabled(item == nil)
     dialog.note:SetEnabled(not removing)
-    dialog.shared:SetChecked(item ~= nil and item.destination == "shared")
-    dialog.personal:SetChecked(item ~= nil and item.destination == "personal")
-    dialog.shared:SetEnabled(item == nil and ns.KillGuildKey() ~= nil)
-    dialog.personal:SetEnabled(item == nil and ns.GetKillState().personalEnabled)
+    local sharedItem, personalItem
+    if item and removing then
+        sharedItem, personalItem = item.destination == "shared", item.destination == "personal"
+    elseif item then
+        sharedItem, personalItem = ns.KillTargetLists(item)
+    end
+    dialog.wasShared = sharedItem ~= nil and sharedItem ~= false
+    dialog.shared:SetChecked(dialog.wasShared)
+    dialog.personal:SetChecked(personalItem ~= nil and personalItem ~= false)
+    dialog.shared:SetEnabled(not removing and ns.KillGuildKey() ~= nil)
+    dialog.personal:SetEnabled(not removing and ns.GetKillState().personalEnabled)
     dialog.ok:SetText(removing and "Remove" or "OK")
     dialog.Validate()
     dialog:Show()

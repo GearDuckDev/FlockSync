@@ -45,6 +45,7 @@ function net:client(name, guid, rank)
         function frame:IsShown() return self.shown end
         function frame:SetShown(value) if value then self:Show() else self:Hide() end end
         function frame:SetText(text) self.text = text end
+        function frame:SetEnabled(value) self.enabled = value and true or false end
         function frame:SetAttribute(key, value)
             assert(not client.combat, "Protected attributes changed in combat")
             self.attributes = self.attributes or {}

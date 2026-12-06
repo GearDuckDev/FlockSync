@@ -1,37 +1,42 @@
-## FlockSync 1.3.0
+## FlockSync 1.3.1
 
-### Kill-list enemies alert when they come into sight
-- FlockSync now notices kill-list enemies as soon as their **enemy nameplate**
-  appears, with no need to target or mouse over them. Your target, focus,
-  mouseover, target-of-target and your group's targets are also checked.
-- Players from other servers on your connected realm now match the kill list
-  correctly.
-- Only players on your kill list alert. Other enemies never cause a popup,
-  sound or skull.
-- A listed enemy shows a popup for 12 seconds and plays a sound. **Click the
-  popup to target that player.** Clicking is unavailable while you are in
-  combat (a WoW restriction); the popup and sound still appear.
-- A **skull icon** appears over the listed enemy's nameplate. It is now on by
-  default; if you had previously turned it off, it stays off. The skull is only
-  visible to you; it is not a raid marker.
-- Turn on enemy nameplates (**Shift+V**) for in-sight detection. Players
-  beyond nameplate range or in stealth cannot be detected.
+### Kill-list adds now include the last name
+- Adding a killer from the "Killed by an opposing player?" prompt now saves
+  their full **First Last** name instead of only the first name. The same fix
+  applies to the portrait menu and `/fs kill add` while targeting someone.
+- Kill-list alerts, the nameplate skull and your personal win/loss record now
+  match these players by their full name.
 
-### Add your killer to the kill list
-- Outside battlegrounds and arenas, when an opposing player kills you,
-  FlockSync asks whether to add them to your **personal** kill list. Nothing
-  is added unless you confirm, and the entry is never guild-shared.
-- If the game cannot prove who landed the killing blow, recent opponents are
-  offered as unconfirmed choices. Choose **Skip / not sure** to record nothing.
+**If you added players with FlockSync 1.3.0:** entries saved through the
+death prompt or portrait menu may show only a first name and will no longer
+alert. Remove them in `/fs kill` and add them again (for example, from the
+next death prompt or the portrait menu). Wins and losses recorded against
+those first-name-only entries are not carried over. Entries typed in by hand
+with a full name, and all entries from 1.2.0 or earlier, are unaffected.
 
-### Personal win/loss record
-- Each kill-list enemy shows your wins, losses and win rate, for example
-  **Personal: 2W / 1L (67% wins)**, in the kill-list panel and alert popup.
-- Records are kept separately for each of your characters and are **never
-  synced to the guild**. Victories that cannot be proven are confirmed by you.
+### Choose guild or personal when adding your killer
+- The "Killed by an opposing player?" prompt now has two buttons for each
+  unlisted killer: **Add to guild** shares them with your guild's kill list,
+  and **Personal only** keeps them private. Nothing is added until you click.
+- **Add to guild** follows the same rules as adding a guild target by hand: you
+  need current guild information, and the target is sent to the guild.
+
+### Move existing targets between lists
+- The **Edit** window now lets you tick and untick **Guild Shared** and
+  **Personal** on any existing entry, including entries from before this
+  update. Ticking a list adds the target to it; unticking removes the target
+  from only that list. At least one list must stay ticked; use **Remove** to
+  delete a target.
+- Changing a guild target's reason, or removing it from the guild list, still
+  needs an officer or the target's author.
+
+Other 1.3.0 features are unchanged: in-sight alerts from enemy nameplates,
+click-to-target popup and sound, the local skull icon, the killer prompt only
+outside battlegrounds/arenas, and personal per-character win/loss records that
+are never synced to the guild.
 
 ### Upgrade instructions
-1. Members: exit WoW and install **FlockSync 1.3.0** from
+1. Members: exit WoW and install **FlockSync 1.3.1** from
    **FlockSync-Raider-Only.zip** or CurseForge. Extract the `FlockSync` folder
    directly into the client's `Interface\AddOns` and keep your SavedVariables.
 2. Collectors: exit WoW and install **FlockSync-Addon-Bundle.zip** into the
@@ -39,7 +44,9 @@
    AppHelper is unchanged.
 3. Desktop **1.1.0** and the server (API/web **1.1.1**) are unchanged; do not
    reinstall or redeploy them for this release.
-4. In game, check `/fs killoptions` and turn on enemy nameplates.
+4. In game, open `/fs kill` and re-add any first-name-only entries described
+   above. Use **Edit** to move any existing target onto or off the guild list.
+   Keep enemy nameplates on (**Shift+V**) for in-sight alerts.
 5. Upgrading from a release older than **1.2.0**? Follow the 1.2.0 server-ID
    migration and server-update steps in [DEPLOYMENT.md](./DEPLOYMENT.md) and
    [RELEASES.md](./RELEASES.md#120-connected-realm-and-server-id-migration-candidate-acceptance)
@@ -66,7 +73,7 @@ login.
 ### Component versions
 | Component | Version | Status |
 | --- | --- | --- |
-| Main addon | **1.3.0** | Updated; kill-list detection, killer prompt, personal record |
+| Main addon | **1.3.1** | Updated; full names, guild/personal killer adds, list changes in Edit |
 | AppHelper | **1.0.0** | Unchanged; reinstall not required |
 | Desktop | **1.1.0** | Unchanged; reinstall not required |
 | API/web | **1.1.1** | Unchanged; no redeploy required |
@@ -75,25 +82,32 @@ login.
 
 ### Channel and publication
 Prepare one GitHub release on the normal **Release** channel, tagged
-**v1.3.0** and titled **FlockSync 1.3.0**, with **Set as a pre-release**
+**v1.3.1** and titled **FlockSync 1.3.1**, with **Set as a pre-release**
 unchecked and all six assets attached. Only the main addon has a newer
 component version, so Desktop and server update checks will not notify.
-Publish the main addon ZIP separately on CurseForge as **1.3.0** (Release).
+Publish the main addon ZIP separately on CurseForge as **1.3.1** (Release).
 
 ### Verification and acceptance
-Lua 5.1 addon tests passed 21/21 and every addon module compiled. Workspace
-typecheck passed. The maintainer reported that the kill-list alert,
-click-to-target and related behavior work in game. The complete bundle and
-manifest were built with `package-release.ps1 -ReleaseVersion 1.3.0`.
-Re-verification steps are in
+Lua 5.1 addon tests passed 21/21 and every addon module compiled. A new
+regression test simulates Forever returning only the first name from
+`UnitName`; it fails without the fix and passes with it. New tests cover the
+death prompt's **Add to guild** / **Personal only** buttons and ticking or
+unticking lists on existing entries in the Edit window. Workspace typecheck
+passed. The complete bundle and manifest were built with
+`package-release.ps1 -ReleaseVersion 1.3.1`. These 1.3.1 changes have not yet
+been confirmed in game; see
 [kill-list encounter acceptance](./RELEASES.md#kill-list-encounter-candidate-acceptance).
 
 ### Maintainer / next-agent handoff
-`v1.3.0` is prepared locally but not committed, tagged or published.
+`v1.3.1` is prepared locally but not committed, tagged or published.
+On Forever, `UnitName` returns only a character's first name; use
+`GetUnitName(unit, true)` and strip any `-Realm` suffix for kill-list names.
 Kill-list detection is event-driven (nameplates and unit events), never a
 timer or the combat log. Click-to-target uses a secure `/targetexact` button
 whose attributes only change out of combat. Personal win/loss records live in
-per-character SavedVariables and must not be synced.
+per-character SavedVariables and must not be synced. Edit-window list changes
+go through `ns.UpdateKillTarget`, which checks permissions before adding to or
+removing from either list.
 
 Read [RELEASES.md](./RELEASES.md), [DEPLOYMENT.md](./DEPLOYMENT.md),
 [README.md](./README.md) and the workspace instructions before release or

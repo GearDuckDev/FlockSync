@@ -73,6 +73,10 @@ for _, widget in ipairs(ui.widgets) do
 end
 assert(row and row.edit:IsEnabled() and row.remove:IsEnabled())
 assert(not row.publish:IsShown(), "New automatically shared entry has no Publish button")
+ns.OpenKillEditor(row.item)
+assert(dialog.shared.enabled and dialog.personal.enabled, "Existing entries can change lists in the Edit window")
+assert(dialog.shared:GetChecked() and dialog.personal:GetChecked(), "Edit shows every list the target is on")
+dialog:Hide()
 assert(row.name:GetText() == "Enemy Mixed Case", "List shows the full name without a realm suffix")
 ui.click(row.history)
 local history = ui.find(function(w) return w.footer ~= nil and w.list ~= nil end)

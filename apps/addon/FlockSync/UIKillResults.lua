@@ -25,13 +25,24 @@ local function showNext()
         dialog.title:SetPoint("TOPLEFT", 20, -18)
         dialog.detail = ns.AddPanelText(dialog, "GameFontHighlightSmall", 420)
         dialog.detail:SetPoint("TOPLEFT", 20, -48)
-        dialog.buttons = {}
+        dialog.rows = {}
         for index = 1, 5 do
-            local button = ns.AddPanelButton(dialog, "", 420, function()
+            local y = -103 - (index - 1) * 28
+            local row = { label = ns.AddPanelText(dialog, "GameFontHighlight", 180) }
+            row.label:SetPoint("TOPLEFT", 20, y - 5)
+            row.record = ns.AddPanelButton(dialog, "Record result", 220, function()
                 ns.ConfirmKillResult(dialog.request, index)
             end)
-            button:SetPoint("TOPLEFT", 20, -103 - (index - 1) * 28)
-            dialog.buttons[index] = button
+            row.guild = ns.AddPanelButton(dialog, "Add to guild", 105, function()
+                ns.ConfirmKillResult(dialog.request, index, "shared")
+            end)
+            row.personal = ns.AddPanelButton(dialog, "Personal only", 105, function()
+                ns.ConfirmKillResult(dialog.request, index, "personal")
+            end)
+            row.record:SetPoint("TOPLEFT", 220, y)
+            row.guild:SetPoint("TOPLEFT", 220, y)
+            row.personal:SetPoint("TOPLEFT", 335, y)
+            dialog.rows[index] = row
         end
         local cancel = ns.AddPanelButton(dialog, "Skip / not sure", 150, function() dialog:Hide() end)
         cancel:SetPoint("BOTTOM", 0, 12)
@@ -39,15 +50,17 @@ local function showNext()
     end
     dialog.request = request
     dialog.title:SetText(request.kind == "KILL" and "Confirm your victory?" or "Killed by an opposing player?")
-    dialog.detail:SetText(request.verified and "The death recap identifies this player. Add to your personal kill list?"
-        or "No proven killing blow. Confirm only if you know who won.\nUnlisted killers are added personally, never guild-shared.")
-    for index, button in ipairs(dialog.buttons) do
+    dialog.detail:SetText(request.verified and "The death recap identifies this player. Add them to a kill list?"
+        or "No proven killing blow. Confirm only if you know who won.")
+    for index, row in ipairs(dialog.rows) do
         local target = request.targets[index]
-        button:SetShown(target ~= nil)
-        if target then
-            button:SetText(ns.KillDisplayText(target.name)
-                .. (ns.KillMatch(target.name, target.realm) and " - record result" or " - add + record loss"))
-        end
+        local adding = target ~= nil and request.kind == "DEATH" and not ns.KillMatch(target.name, target.realm)
+        row.label:SetText(target and ns.KillDisplayText(target.name) or "")
+        row.record:SetShown(target ~= nil and not adding)
+        row.guild:SetShown(adding)
+        row.personal:SetShown(adding)
+        row.guild:SetEnabled(ns.KillGuildKey() ~= nil)
+        row.personal:SetEnabled(ns.GetKillState().personalEnabled == true)
     end
     dialog:Show()
 end
@@ -62,14 +75,17 @@ function ns.ShowKillResultPrompt(kind, targets, verified, timestamp)
     pending[#pending + 1] = { kind = kind, targets = selected, verified = verified, timestamp = timestamp }
     showNext()
 end
-function ns.ConfirmKillResult(request, index)
+function ns.ConfirmKillResult(request, index, destination)
     if not dialog or request ~= dialog.request then return false end
     local target = request.targets[index]
     if not target or not ns.IsOnboarded() or not ns.KillListEnabled()
         or (request.kind == "DEATH" and battleground()) then dialog:Hide(); return false end
     if not ns.KillMatch(target.name, target.realm) then
-        if request.kind ~= "DEATH" then dialog:Hide(); return false end
-        if not ns.SaveKillTarget(target.name, target.realm, "", false, true) then return false end
+        if request.kind ~= "DEATH" or (destination ~= "shared" and destination ~= "personal") then
+            dialog:Hide(); return false
+        end
+        if not ns.SaveKillTarget(target.name, target.realm, "", destination == "shared",
+            destination == "personal") then return false end
     end
     ns.KillPersonalResult(target, request.kind, request.timestamp)
     dialog:Hide()

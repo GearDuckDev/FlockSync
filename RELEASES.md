@@ -9,26 +9,26 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.3.0` (packaged; not yet published) |
+| Combined GitHub tag | `v1.3.1` (packaged; not yet published) |
 | Desktop | `1.1.0` (unchanged) |
 | API + web / server | `1.1.1` (unchanged) |
-| Main addon | `1.3.0` (updated) |
+| Main addon | `1.3.1` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
 | Shared types | `1.1.0` (unchanged) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Kill-list enemies are detected from visible enemy nameplates, target, focus,
-  mouseover, target-of-target and group targets, including cross-server names.
-  Only listed enemies alert: a popup (click to target out of combat), a sound
-  and a local nameplate skull, now on by default.
-- Outside battlegrounds/arenas, a PvP death offers to add the killer to the
-  personal kill list.
-- Personal win/loss records per enemy, per character; never guild-synced.
-- Only the main addon changed. The previous combined release is `v1.2.0`. The
-  complete `v1.3.0` bundle is built with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.3.0`.
+- Kill-list targets added from the death prompt, portrait menu or
+  `/fs kill add` while targeting now store the full "First Last" name. Forever's
+  `UnitName` returns only the first name, so names come from
+  `GetUnitName(unit, true)` with any `-Realm` suffix removed.
+- The death prompt offers **Add to guild** or **Personal only** for unlisted
+  killers. The Edit window can tick/untick Guild Shared and Personal on
+  existing entries (`ns.UpdateKillTarget`); at least one list stays ticked.
+- Only the main addon changed. The previous combined release is `v1.3.0`. The
+  complete `v1.3.1` bundle is built with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.3.1`.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
@@ -381,10 +381,15 @@ No server deployment, live restart, or complete-release packaging is needed.
 6. Outside a battleground/arena, have an unlisted opposing player kill the test
    character. A readable fatal recap should offer that player; otherwise
    recent engaged opponents are explicitly unverified choices. Skip first:
-   nothing should be added. Repeat and confirm: expect a personal entry and
-   one loss, no new guild-shared entry. An already-listed proven killer records
-   the loss directly. No readable PvP evidence/candidate means no attribution.
+   nothing should be added. Repeat and click **Personal only**: expect a
+   personal entry with the full First Last name and one loss, no guild entry.
+   Repeat with another killer and click **Add to guild**: expect a guild entry
+   that guildmates receive. An already-listed proven killer shows **Record
+   result** instead. No readable PvP evidence/candidate means no attribution.
    Repeat inside a battleground/arena: no death/add prompt should appear.
+   Then open **Edit** on an existing personal entry: tick **Guild Shared** to
+   share it, untick **Personal** to remove only the personal copy, and confirm
+   unticking both is refused.
 7. Check personal totals and the rounded win percentage (e.g. 2W/1L = 67%).
    Reload/relog: totals persist. Switch characters and check they remain
    separate. A guildmate's received history must not alter their own totals;

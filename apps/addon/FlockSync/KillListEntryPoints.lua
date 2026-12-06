@@ -21,9 +21,11 @@ function ns.KillUnitTarget(unit)
     if not ns.KillEnemyPlayer(unit) and not ns.KillListAllowFriendlyTesting then return nil end
     local name, realm = UnitName(unit)
     name, realm = readable(name), readable(realm)
+    local full = readable(GetUnitName and GetUnitName(unit, true))
+    -- Forever's UnitName omits the surname; GetUnitName returns "First Last[-Realm]".
+    if type(full) == "string" and full ~= "" then name = full end
     if type(name) ~= "string" or name == "" then return nil end
     name = name:match("^([^%-]+)") or name
-    local full = readable(GetUnitName and GetUnitName(unit, true))
     local server = ns.GuidServerId(readable(UnitGUID and UnitGUID(unit)))
     if not server and (type(realm) ~= "string" or realm == "") then server = ns.GetPlayerRealm() end
     if not server then return nil end
