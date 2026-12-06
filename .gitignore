@@ -36,3 +36,19 @@ FlockSync_Remote_Server_Deploy.zip
 # Planning documents
 /SECURITY-HEALTH-PLAN.md
 /docs/MONITORING-NOTIFICATIONS-PLAN.md
+
+# Local kill-list planning tracker
+/docs/KILL-LIST-TRACKER.local.md
+
+# Local app documentation workspace
+/apps/docs/
+
+# Personal progress trackers and scratch output (shared project docs stay tracked)
+*TRACKER*.md
+*tracker*.md
+*.tmp
+*.bak
+.addon_staging/
+docs/MONITORING-NOTIFICATIONS-PLAN.md
+docs/SCREENSHOTS.md
+docs/DISCORD.md

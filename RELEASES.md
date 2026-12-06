@@ -5,30 +5,32 @@ The overall Git tag identifies the bundle; the manifest identifies the version
 of each component. Desktop, server, and addon update checks compare their own
 installed version with their own manifest entry, never with the bundle tag.
 
-## Current release (pre-1.0)
+## Current release preparation
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v0.10.0` (prepared; not published) |
-| Desktop | `0.5.1` |
-| API + web / server | `0.7.0` |
-| Main addon | `0.6.0` |
-| AppHelper | `0.2.2` |
-| Shared types | `0.7.0` |
-| Root package | `0.2.2` |
+| Combined GitHub tag | `v1.4.0` (packaged; not yet published) |
+| Desktop | `1.1.0` (unchanged) |
+| API + web / server | `1.1.1` (unchanged) |
+| Main addon | `1.4.0` (updated) |
+| AppHelper | `1.0.0` (unchanged) |
+| Shared types | `1.1.0` (unchanged) |
+| Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Server 0.7.0 adds sign-in/registration abuse controls, explicit proxy trust,
-  database readiness, verified backup health, and bounded resource usage.
-- Backup storage identity checks are optional and require operator setup;
-  existing paths/settings are preserved. Request safeguards retain valid
-  128 MiB restore support through nginx, subject to edge-service limits.
-- API/web advance together from 0.6.1 to 0.7.0; shared types advance from
-  0.6.0 to 0.7.0. Desktop 0.5.1, main addon 0.6.0, AppHelper 0.2.2, and root
-  metadata 0.2.2 are unchanged. Existing current desktop/addons need no reinstall.
-- Notifications are excluded from this branch; remote Kuma access is optional,
-  separately configured infrastructure, not an installed release feature.
+- Kill-list targets added from the death prompt, portrait menu or
+  `/fs kill add` while targeting now store the full "First Last" name. Forever's
+  `UnitName` returns only the first name, so names come from
+  `GetUnitName(unit, true)` with any `-Realm` suffix removed.
+- The death prompt offers **Add to guild** or **Personal only** for unlisted
+  killers. The Edit window can tick/untick Guild Shared and Personal on
+  existing entries (`ns.UpdateKillTarget`); at least one list stays ticked.
+- The Kill List tab sorts by name (first name first, ignoring case/realm) and
+  has a name search box that filters as you type.
+- Only the main addon changed. The previous combined release is `v1.3.0`. The
+  complete `v1.4.0` bundle is built with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.4.0`.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
@@ -45,7 +47,7 @@ installed version with their own manifest entry, never with the bundle tag.
    from the repo root (replace the version for future releases):
 
    ```powershell
-   .\scripts\package-release.ps1 -ReleaseVersion 0.10.0
+   .\scripts\package-release.ps1 -ReleaseVersion 1.0.0
    ```
 
    This typechecks, builds API/web, packages desktop/addons/server, copies the
@@ -64,17 +66,17 @@ installed version with their own manifest entry, never with the bundle tag.
 
    ```powershell
    git push origin main
-   git tag -a v0.10.0 -m "FlockSync 0.10.0"
-   git push origin v0.10.0
+   git tag -a v1.0.0 -m "FlockSync 1.0.0"
+   git push origin v1.0.0
    ```
 
 6. On GitHub, open **Releases -> Draft a new release**:
-   - Tag: `v0.10.0`.
-   - Title: `FlockSync 0.10.0`.
+   - Tag: `v1.0.0`.
+   - Title: `FlockSync 1.0.0`.
    - Paste the combined changelog, download choices, and upgrade instructions.
    - Check **Set as a pre-release** for alpha/beta builds.
-     For `v0.10.0`, leave it **unchecked**; this is a normal Release-channel
-     publication, not a declaration of 1.0 completeness.
+     For `v1.0.0`, leave it **unchecked**; the maintainer requested the normal
+     Release channel. Publication still requires separate authorization.
    - Attach the six files below. Publish only after all uploads finish.
 7. The CurseForge workflow automatically publishes the main addon when the GitHub
    release is published, using the main addon's version and the tag's matching
@@ -88,8 +90,8 @@ installed version with their own manifest entry, never with the bundle tag.
 | File | Audience |
 | --- | --- |
 | `flocksync-release.json` | Required component version manifest; every release |
-| `FlockSync-Setup-0.5.1-x64.exe` | Windows installer |
-| `FlockSync-Portable-0.5.1-x64.exe` | Windows portable app |
+| `FlockSync-Setup-1.0.0-x64.exe` | Windows installer |
+| `FlockSync-Portable-1.0.0-x64.exe` | Windows portable app |
 | `FlockSync_Remote_Server_Deploy.zip` | Web/API Docker deployment source |
 | `FlockSync-Raider-Only.zip` | Main addon for guild members |
 | `FlockSync-Addon-Bundle.zip` | Main addon + AppHelper for officers |
@@ -227,6 +229,20 @@ that step; upload-artifact otherwise skips dot-prefixed directories. If an
 older run failed only at artifact saving, check the preceding CurseForge upload
 step and the project's files before publishing again to avoid duplicate uploads.
 
+The workflow uses checkout v7, github-script v9 and upload-artifact v7 on
+GitHub-hosted `ubuntu-latest` (Node 24 actions; runner >=2.327.1). Keep the
+default zipped artifact format: the downloaded artifact wraps the addon ZIP.
+The github-script step uses injected `github`, `core` and `exec` objects;
+do not replace them with CommonJS imports of the ESM-only Actions GitHub package.
+BigWigs remains on its v2 channel (2.7.0 at the November 5 check).
+
+Keep `.github/curseforge.pkgmeta` exclusions current when adding root documents.
+The archive verifier intentionally rejects extra files, including upgrade plans
+and server operations documents. After workflow changes, run a manual preview
+with **publish unchecked** on the branch containing the changes, using an
+existing matching-channel release tag. Local packaging does not establish that
+GitHub's artifact service or runner integration passed.
+
 Automatic runs skip a main addon version already present in an earlier published
 combined GitHub release, preventing server/desktop-only releases from re-uploading
 the unchanged addon. This checks GitHub history, not CurseForge upload status;
@@ -308,6 +324,9 @@ lua5.1 .\apps\addon\test\localCapture.test.lua
 lua5.1 .\apps\addon\test\collectorAuthorization.test.lua
 lua5.1 .\apps\addon\test\releaseRelay.test.lua
 lua5.1 .\apps\addon\test\databaseReset.test.lua
+lua5.1 .\apps\addon\test\memberGroups.test.lua
+lua5.1 .\apps\addon\test\memberRelay.test.lua
+lua5.1 .\apps\addon\test\killGuildEvents.test.lua
 ```
 
 The review regressions cover guild-lookup exhaustion and leaving/rejoining
@@ -316,6 +335,168 @@ during retries, profession-summary pruning with a newer export timestamp, and
 correct eviction. Failed CHARACTER guild lookups report a skipped broadcast
 in chat, clear pending state, and allow a later broadcast attempt to retry.
 These checks use mocks; also verify UI and guild behavior in game before release.
+
+### Kill-list encounter candidate acceptance
+
+Shipped as main addon `1.3.0` in combined release `v1.3.0`; AppHelper,
+Desktop, API/web and shared types are unchanged.
+
+Automated results (2026-12-04): all 21 Lua 5.1 addon test files passed, all
+addon modules compiled, and `pnpm run typecheck` passed. The maintainer
+reported the feature working in game. Use the checks below to re-verify
+future changes to kill-list detection.
+
+**Possible now:** from the repository root, run `pnpm run typecheck`, then run
+all `apps/addon/test/kill*.test.lua`, `realmMigration.test.lua` and
+`onboardingKillList.test.lua` under Lua **5.1** (not the installed Lua 5.4).
+An isolated Python environment with `lupa.lua51` can execute each test using
+`LuaRuntime().execute(test_source)`; create a fresh runtime per file.
+Build only the addon candidates with `.\scripts\package-addons.ps1`.
+No server deployment, live restart, or complete-release packaging is needed.
+
+**Game-required / pending maintainer report:**
+1. Use a disposable WoW client/account and consenting opposing-player test
+   characters, not production SavedVariables. With WoW closed, back up that
+   test client's addon folder and SavedVariables. Install
+   `release\FlockSync-Raider-Only.zip` into its `Interface\AddOns`, yielding
+   `FlockSync\FlockSync.toc`. Collectors may instead use
+   `release\FlockSync-Addon-Bundle.zip`; AppHelper is unchanged.
+2. Log in, complete setup, and enable Kill List, Personal, popup, sound and the
+   local-only skull in `/fs killoptions`. Enable enemy nameplates and Master
+   sound. Add one opposing player to the personal list; leave another unlisted.
+3. Bring the listed player into exposed nameplate range without targeting them.
+   Expect one box, sound and local skull; the unlisted player must never alert.
+   Test same-server and cross-server targets. Confirm target/mouseover/focus,
+   late name data, and already-visible players after `/reload`. Expect a
+   60-second per-target alert cooldown. Hidden units cannot be detected.
+4. Outside combat, click the alert and verify it selects that exact player.
+   Start combat and expose a different listed player: popup/sound still work,
+   but targeting must say unavailable, with no blocked-action warning and no
+   invisible/stale click region. End combat while the alert is still visible
+   (12 seconds): targeting should work again. Close/expire the alert and verify
+   clicks no longer target anyone.
+5. Fight a listed enemy. Verify your own proven killing blow adds one personal
+   win; a groupmate's proven killing blow does not. When credit is unreadable,
+   expect a confirmation after a recently engaged, previously alive enemy
+   dies. **Skip / not sure** changes nothing; confirm only real victories.
+   Repeated health/nameplate events must not duplicate the result.
+6. Outside a battleground/arena, have an unlisted opposing player kill the test
+   character. A readable fatal recap should offer that player; otherwise
+   recent engaged opponents are explicitly unverified choices. Skip first:
+   nothing should be added. Repeat and click **Personal only**: expect a
+   personal entry with the full First Last name and one loss, no guild entry.
+   Repeat with another killer and click **Add to guild**: expect a guild entry
+   that guildmates receive. An already-listed proven killer shows **Record
+   result** instead. No readable PvP evidence/candidate means no attribution.
+   Repeat inside a battleground/arena: no death/add prompt should appear.
+   Then open **Edit** on an existing personal entry: tick **Guild Shared** to
+   share it, untick **Personal** to remove only the personal copy, and confirm
+   unticking both is refused. On the Kill List tab, confirm names are in
+   first-name A-Z order and that typing part of a name in **Search name**
+   shows only matching entries.
+7. Check personal totals and the rounded win percentage (e.g. 2W/1L = 67%).
+   Reload/relog: totals persist. Switch characters and check they remain
+   separate. A guildmate's received history must not alter their own totals;
+   manual confirmations must not appear as shared verified battles.
+8. Disable each alert option, personal list and Kill List in turn; confirm
+   the intended opt-outs, preserved entries, removed skulls and no stale click
+   regions. Restore settings after testing.
+9. Report client build, test steps, exact expected/actual totals, server IDs,
+   nameplate visibility, combat state, recap availability and any Lua/blocked
+   action errors. Do not share real SavedVariables or credentials. Exit WoW
+   before rollback; restore only the disposable test client's backed-up files.
+   Keep production unchanged. No temporary server is started by these checks.
+
+### 1.2.0 connected-realm and server-ID migration candidate acceptance
+
+This is not release acceptance until the maintainer reports successful checks.
+Use a disposable test guild, test accounts, a staging server, and an isolated
+Desktop configuration; never test against production without explicit approval.
+
+1. On an isolated staging copy, back up the database before installing the new
+   API/web source. Confirm characters are assigned the server number extracted
+   from their own `Player-<id>-...` GUIDs and guild data is keyed by name.
+2. Start a disposable database whose legacy guild realm label is shared by
+   characters on several server IDs, without `GUILD_SERVER_ID`. API startup
+   must succeed and keep the label as the guild's displayed realm and as the
+   realm of existing label kill targets.
+3. With test accounts and WoW closed, back up SavedVariables and install the
+   updated member/collector addon folders. Confirm the main addon reads the
+   GUID server ID even when the client realm name is blank, then verify the
+   one-time saved-data migration leaves ambiguous/unmapped labels unchanged.
+4. Keep an authorized updated collector online while a member broadcasts.
+   Log out the collector, wait for successful Desktop sync to staging, and
+   check the character's Last Seen and displayed **Server <id>** on the
+   staging website. Log in again to load server-returned helper data.
+5. Confirm an older addon member can still send gear/Last Seen, that two
+   updated collectors on different server IDs of the same guild are both
+   authorized and see the same shared kill list, and that old/new addon
+   kill-list peers do not interoperate until all peers update.
+   Report tested server IDs and results without account names or SavedVariables.
+6. Exit WoW, restore test SavedVariables/addon folders, and remove staging test
+   data through the normal UI. Never run this checklist against production
+   without explicit approval.
+
+### Desktop AppHelper auto-update acceptance
+
+Use a test client copy (not a linked development folder) and back up its
+`Interface\AddOns\FlockSync_AppHelper` folder first.
+
+1. Set that copy's `FlockSync_AppHelper.toc` `## Version:` lower than the
+   published AppHelper version, point Desktop's WoW path at the copy, and
+   leave the test client running. Start Desktop; within about 20 seconds the
+   log must say the update will install after World of Warcraft closes, and
+   the folder must be unchanged.
+2. Close the client. Within about a minute the log must report the update,
+   the TOC must match the release, and the old copy must be in
+   `FlockSync-Updates\backup` beside `Interface`. SavedVariables and the main
+   `FlockSync` folder must be unchanged.
+3. With a junction/symlinked AppHelper folder, Desktop must log that automatic
+   updates are skipped and leave the link and its target untouched.
+4. Restore the backed-up folder and Desktop WoW path afterwards.
+
+This is a candidate check, not release acceptance. Use a disposable test guild,
+test server and test WoW account. Back up the account's SavedVariables first;
+do not test against production without explicit approval.
+
+1. Note the numeric server ID in a test character's GUID (`Player-6930-...`)
+   and confirm the website displays it as **Server 6930**.
+2. With WoW closed, install the candidate `release\FlockSync-Addon-Bundle.zip`
+   for the collector, or `release\FlockSync-Raider-Only.zip` for a test member.
+   Preserve SavedVariables and install both folders at the proper AddOns level.
+3. Confirm the addon detects the server ID from the player GUID even when
+   WoW returns a blank realm name. Its one-time SavedVariables migration
+   rewrites records whose GUID identifies a server and leaves unmappable or
+   ambiguous legacy labels unchanged.
+4. Log out, let Desktop sync succeed, then log in again. With the Kill List
+   enabled, check that existing website targets appear. Select Guild Shared
+   or Personal when adding a test target; OK should enable. Shared targets
+   should reach an online test guildmate and, after logout and sync, the website.
+   Personal targets must remain local.
+5. Also check a member's guild catch-up, a different-guild/ruleset rejection,
+   target edit/removal and any disabled-button feedback. Report the exact
+   identity used, sync result, symptoms and errors, without credentials or
+   SavedVariables contents.
+6. Close WoW before restoring the test SavedVariables and previous addons.
+   Remove test website targets through the normal UI, not direct database edits.
+   No temporary test service is needed. Production use and distribution remain
+   blocked until the live-server identity is confirmed and the maintainer
+   reports successful in-game acceptance.
+
+### Manual group visibility check
+
+1. Use a non-production test guild and the refreshed
+   `release\FlockSync-Addon-Bundle.zip` for collectors plus
+   `release\FlockSync-Raider-Only.zip` for members. Back up the test accounts'
+   SavedVariables, then replace addon files only while WoW is closed.
+2. Log in with an authorized collector, complete the normal Desktop sync, and
+   let its officer addon relay the snapshot to guild members.
+3. Check the website with an ordinary signed-in member and the in-game Raid
+   Schedule with a non-officer member. Both should show all guild lineups/raid
+   teams, with no character-assignment controls or linking instructions.
+4. Confirm snapshot sharing and member Kill List edits still work; check for no
+   addon errors. Exit WoW before restoring the SavedVariables backup or removing
+   the test addons. Report the client, account role, steps, and any errors.
 
 ## Live beta verification (development)
 

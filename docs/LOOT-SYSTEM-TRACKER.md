@@ -2,7 +2,7 @@
 
 - Document ID: LOOT-PLAN
 - Stage: FOUNDATION_VERIFIED
-- Last updated: 2026-11-04
+- Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
 - Implementation authorization: GRANTED to begin development; first checkpoint is officer-only draft-session foundations.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
@@ -110,6 +110,7 @@ Gameplay decisions remain OPEN. Draft-session foundations do not approve or enfo
 | --- | --- | --- | --- |
 | L-01 | 2026-11-01 | Scope | User requested planning only, then a shared Markdown tracker. No gameplay policy approved and no implementation authorized. |
 | L-02 | 2026-11-04 | Scope / C-01 | User said "ok lets start development." Unavailable for follow-up choices; begin bounded officer-only drafts, without assuming approval of gameplay policy or member access. |
+| L-03 | 2026-12-06 | Integration | Merge current main into this branch; preserve C-01 drafts and migrate them after main's current migrations. Core gameplay decisions remain open. |
 
 ## Boundaries and implementation implications
 
@@ -128,6 +129,8 @@ These are constraints and design targets except where C-01 records implemented b
   Existing [bridge guidance](../DEPLOYMENT.md) applies; never overwrite helper data during play.
 - Member self-service may need new account/ownership capabilities. Do not assume the existing
   officer dashboard can safely be exposed unchanged to ordinary members.
+- As of the main integration, legacy character-to-account assignment endpoints are unavailable;
+  verified member ownership is not provided by those endpoints. Reassess D-08 before self-service.
 - Validate the actual Interface 16001 roll events, localization, character identity, raid chat,
   loot permissions, and behavior for players without the addon before promising enforcement.
 - Addon messages must respect the 255-byte limit, chunk above 250 bytes, and throttle.
@@ -180,7 +183,7 @@ Before full reservations or live rolling, resolve the core decisions and feasibi
 
 | ID | Status | Scope / suggested commit message | Acceptance gate |
 | --- | --- | --- | --- |
-| C-01 | DONE | Officer-only draft-session API and storage. Message: "Add officer-managed draft loot sessions with tier settings and change history". | PASS: 13 API production tests (including 3 loot tests), 2 packaging regressions, workspace typecheck, API/shared builds. Refreshed server ZIP: 16 changed API/shared files match source exactly. No commit/push authorized. |
+| C-01 | DONE | Officer-only draft-session API and storage. | Committed on the loot branch. Initial checkpoint passed API/packaging tests and typecheck; see integration evidence below. |
 | C-02 | BLOCKED | Member ownership, reservations, officer claims, and lock/snapshot workflow. | Approved core policies and feasibility findings; permission/concurrency tests and website acceptance. |
 | C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
 
@@ -206,3 +209,7 @@ Before full reservations or live rolling, resolve the core decisions and feasibi
   `node --test deploy/test/packaging.test.mjs`, and the remote-server packager.
   No live deployment or game/browser acceptance performed. The source ZIP is a local development
   candidate, not a versioned release; existing release notes/manifest are not evidence for it.
+- On 2026-12-06, main's four newer migrations were integrated ahead of loot migration 0008.
+  The merged tree passed 25 API production tests, 2 packaging regressions, workspace typecheck,
+  and API/web/backup container builds. An upgrade test verifies previous loot-branch draft and
+  audit rows survive; this is not evidence of live deployment or game acceptance.

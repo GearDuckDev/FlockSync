@@ -5,10 +5,12 @@ import type {
 } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
 import { characters, deletedCharacters, guildIdentity } from "../db/schema.js";
+import { listKillObservations, upsertKillObservations } from "./killObservations.service.js";
 import { and, eq } from "drizzle-orm";
 import { upsertAttendance, upsertLoot } from "./ledgerSync.service.js";
 import { buildGuildSnapshot } from "./snapshot.service.js";
 import { readDatabaseAdminState } from "./databaseAdminState.js";
+import { listSharedKills, upsertSharedKills } from "./killList.service.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -54,8 +56,7 @@ const toCharacterValues = (character: Character, officerUserId: string, now: num
 });
 
 const freshCharacterAfterReset = (character: Character, resetAt: number): Character => {
-  const { availability, lockouts, professions, gearGoals, mainCharacterGuid: _mainGuid,
-    mainCharacterName: _mainName, ...base } = character;
+  const { availability, lockouts, professions, gearGoals, ...base } = character;
   return {
     ...base,
     role: character.role.updatedAt > resetAt
@@ -83,12 +84,13 @@ export const processOfficerSync = async (
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
       const currentGuild = transaction.select().from(guildIdentity).get();
       if (!currentGuild || payload.exportedAt > currentGuild.updatedAt) {
-        transaction.insert(guildIdentity).values({
-          id: "server", ...payload.collectorGuild, updatedAt: payload.exportedAt
-        }).onConflictDoUpdate({
-          target: guildIdentity.id,
-          set: { ...payload.collectorGuild, updatedAt: payload.exportedAt }
-        }).run();
+        // The stored realm is informational; keep it so it does not flip between
+        // collectors on different servers of the same connected realm.
+        const realm = currentGuild?.name === payload.collectorGuild.name
+          ? currentGuild.realm : payload.collectorGuild.realm;
+        const identity = { name: payload.collectorGuild.name, realm, updatedAt: payload.exportedAt };
+        transaction.insert(guildIdentity).values({ id: "server", ...identity })
+          .onConflictDoUpdate({ target: guildIdentity.id, set: identity }).run();
       }
     }
     const incomingCharacters = new Map<string, Character>();
@@ -170,6 +172,10 @@ export const processOfficerSync = async (
       }
     }
 
+    if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
+      upsertSharedKills(transaction, payload.sharedKillList ?? [], payload.collectorGuild, databaseResetAt, now);
+      upsertKillObservations(transaction, payload.sharedKillObservations ?? [], payload.collectorGuild, databaseResetAt, now);
+    }
     upsertLoot(transaction, (payload.lootHistory ?? [])
       .filter((record) => databaseResetAt === 0 || record.timestamp > databaseResetAt));
     upsertAttendance(transaction, (payload.attendanceHistory ?? [])
@@ -182,11 +188,14 @@ export const processOfficerSync = async (
     .where(and(eq(characters.isActive, false), eq(characters.autoStale, false)))
     .all();
 
+  const guild = db.select().from(guildIdentity).get();
+  const sameGuild = guild && payload.collectorGuild && guild.name === payload.collectorGuild.name;
   return {
     isAuthorizedOfficer: true,
     culledCharacterGuids: inactiveCharacters.map((character) => character.guid),
     serverTimestamp: now,
     databaseResetAt,
+    ...(sameGuild ? { sharedKillList: listSharedKills(true), sharedKillObservations: listKillObservations() } : {}),
     ...buildGuildSnapshot()
   };
 };

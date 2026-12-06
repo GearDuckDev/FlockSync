@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { migrateDatabase } from "../dist/db/migrate.js";
 import { checkGuildSnapshot } from "./snapshotChecks.mjs";
 import { checkStaleCharacters } from "./staleChecks.mjs";
@@ -31,9 +33,11 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
       }
       migrateDatabase(db);
       migrateDatabase(db);
-      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 5);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 9);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_sessions").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 0);
+      assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
+      assert.ok(db.pragma("table_info(character_ownership_audit)").some((column) => column.name === "actor_id"));
       const columns = db.pragma("table_info(characters)").map((c) => c.name);
       assert.ok(columns.includes("attunements_json"));
       assert.ok(columns.includes("auto_stale"));
@@ -47,6 +51,42 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
     } finally {
       db.close();
     }
+  }
+});
+
+test("upgrading a prior loot-branch database preserves drafts and adopts main migrations", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "flocksync-loot-migrations-"));
+  const db = new Database(":memory:");
+  try {
+    const source = new URL("../drizzle/", import.meta.url);
+    const journal = JSON.parse(await readFile(new URL("meta/_journal.json", source), "utf8"));
+    journal.entries = journal.entries.slice(0, 4);
+    await mkdir(join(directory, "meta"));
+    await writeFile(join(directory, "meta", "_journal.json"), JSON.stringify(journal));
+    for (const entry of journal.entries) {
+      await copyFile(new URL(`${entry.tag}.sql`, source), join(directory, `${entry.tag}.sql`));
+    }
+    db.pragma("foreign_keys = ON");
+    migrate(drizzle(db), { migrationsFolder: directory });
+    const lootSql = await readFile(new URL("0008_loot_session_drafts.sql", source), "utf8");
+    db.exec(lootSql);
+    db.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)")
+      .run("prior-loot-branch-migration", 1793821251322);
+    db.prepare(`INSERT INTO loot_sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run("kept", "Raid", "Instance", 1800000000, '[{"name":"First","picks":1}]',
+        "DRAFT", 1, "officer", 100, 100);
+    db.prepare(`INSERT INTO loot_session_audit VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run("audit", "kept", 1, "officer", "Officer", "CREATED", "Draft created", null, "{}", 100);
+    migrateDatabase(db);
+    migrateDatabase(db);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 10);
+    assert.equal(db.prepare("SELECT name FROM loot_sessions WHERE id = ?").get("kept").name, "Raid");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 1);
+    assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+  } finally {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

@@ -32,6 +32,8 @@ function ns.ApplyDatabaseReset(resetAt)
     FlockSyncDB.characters = {}
     FlockSyncDB.staleCharacters = {}
     FlockSyncDB.guildLedger = { loot = {}, attendance = {} }
+    FlockSyncDB.killListGuilds = nil
+    FlockSyncDB.killListObservationsGuilds = nil
     FlockSyncDB.guildSnapshot = nil
     FlockSyncDB.myProfile = nil
     FlockSyncDB.exportedAt = 0
@@ -115,6 +117,8 @@ end
 -- The desktop-written helper file only counts on a PC linked to the desktop app.
 local function helperSource()
     local helper = FlockSyncHelperDB
+    local guild = type(helper) == "table" and helper.authorizedCollectorGuild
+    if type(guild) == "table" and not ns.IsOwnGuild(guild) then return nil end
     if type(helper) == "table" and helper.isAuthorizedOfficer == true
         and timestampOf(helper) > 0 then
         return helper
@@ -127,6 +131,11 @@ end
 function ns.LoadSnapshot()
     local helper = helperSource()
     local cached = type(FlockSyncDB.guildSnapshot) == "table" and FlockSyncDB.guildSnapshot or nil
+    local guild = cached and cached.authorizedCollectorGuild
+    if cached and (cached.guild ~= ns.CurrentGuildName() or (type(guild) == "table"
+        and not ns.IsOwnGuild(guild))) then
+        cached = nil
+    end
     if helper and timestampOf(helper) >= timestampOf(cached) then
         rebuild(helper, "helper")
     elseif cached and timestampOf(cached) > 0 then
@@ -155,10 +164,10 @@ end
 -- FlockSyncDB is account-wide, so a cached broadcast may belong to another
 -- character's guild; hide it (without deleting it) once our guild is known.
 function ns.EnforceSnapshotGuild(guildName)
-    if ns.Snapshot.origin ~= "broadcast" or not currentSource
-        or currentSource.guild == guildName then
-        return
-    end
+    if not currentSource then return end
+    local guild = currentSource.authorizedCollectorGuild
+    local wrongScope = type(guild) == "table" and guild.name ~= guildName
+    if not wrongScope and (ns.Snapshot.origin ~= "broadcast" or currentSource.guild == guildName) then return end
     rebuild({ serverTimestamp = 0 }, nil)
     currentSource = nil
 end
@@ -177,5 +186,5 @@ function ns.DescribeSnapshot()
     end
     local origin = ns.Snapshot.origin == "helper" and "desktop sync" or "guild officer"
     return "Guild snapshot from " .. origin .. ", "
-        .. date("%Y-%m-%d %H:%M", ns.Snapshot.serverTimestamp)
+        .. date("%m-%d-%Y %H:%M", ns.Snapshot.serverTimestamp)
 end

@@ -59,7 +59,8 @@ local function compact(source)
         goals[#goals + 1] = { i = itemId, n = needs }
     end
     return { t = source.serverTimestamp, c = crafters, r = ns.Snapshot.upcomingRaids,
-        g = goals, u = ns.CompactAddonReleases(), x = source.databaseResetAt }
+        g = goals, u = ns.CompactAddonReleases(), x = source.databaseResetAt,
+        a = source.authorizedCollectorGuild }
 end
 
 local function expand(data)
@@ -86,7 +87,8 @@ local function expand(data)
     end
     return { serverTimestamp = data.t, craftersIndex = craftersIndex,
         upcomingRaids = type(data.r) == "table" and data.r or {}, goalMatches = goalMatches,
-        addonReleases = data.u, databaseResetAt = data.x }
+        addonReleases = data.u, databaseResetAt = data.x,
+        authorizedCollectorGuild = data.a }
 end
 
 local function canShare()
@@ -134,6 +136,14 @@ local function handleMessage(_, prefix, chunk, _, sender)
     end
     if message.k == "SNAP" then
         local source = expand(message.d)
+        -- Snapshot data is accepted only from a current online roster officer.
+        if source then
+            local member = ns.KillGuildMember and ns.KillGuildMember(sender)
+            if not member or not member.officer then
+                print("FlockSync: Ignored guild snapshot from a non-officer.")
+                return
+            end
+        end
         if source and source.serverTimestamp >= ns.Snapshot.serverTimestamp then
             -- Someone already shared an equal or newer copy; skip our reply.
             lastSentAt = now

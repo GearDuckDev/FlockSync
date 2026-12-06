@@ -45,6 +45,14 @@ daily at midnight UTC.
 An admin is seeded only when the users table is empty. Changing the seed
 password in the environment later does not reset an existing account.
 
+`GUILD_SERVER_ID` is optional and normally left blank. Guild data is matched
+by guild name, so a guild on a connected realm (members on several server IDs)
+works without it. During the one-time migration from realm names to server
+IDs, an old guild realm label used by more than one server is kept as an
+informational label; setting `GUILD_SERVER_ID` to the digits from a trusted
+member GUID (`Player-6930-...`) only changes the realm the website displays for
+the guild. It is not a secret.
+
 The API limits login attempts to 10 per visitor IP per 15 minutes and
 self-registration to 5 per visitor IP per hour. These in-memory limits are
 per API process and reset when it restarts; the supported Compose deployment
@@ -251,6 +259,41 @@ Migration `0001_character_auto_stale` adds `characters.auto_stale`. Addon-report
 30+ day idle characters are deactivated with `auto_stale = 1` and revived
 automatically on a newer, fresh login; manual web culls clear the flag and stay
 sticky. Redeploy the API to apply it (it runs automatically on startup).
+
+The shared kill-list migration adds guild-scoped records and durable
+removal markers. Update the API, Desktop and main addon together for this
+preview; AppHelper code is unchanged. Personal entries/drafts do not upload.
+New additions selected as Guild Shared send their target and note automatically
+on save. Older local drafts remain private until explicitly published. A missing
+guild roster identity or full sending queue rejects the entire add (including
+the personal copy if both were selected); the editor reports the error for retry.
+Any current online guild member can add, edit, remove, or publish shared
+targets in game; guild roster identity is still required. Any signed-in website
+user can add shared targets, edit notes, and remove entries. There is no public
+view. Website changes return through collector sync. Officers/admins retain
+the guild relay role for server-returned snapshots.
+Backup/restore includes shared targets; restore advances their sync epochs
+past the reset fence without rewriting original authors/creation time.
+Preserve backups and do not use a production wipe/restore to test this candidate.
+
+The additive `kill_observations` migration stores only published-target
+observations: one latest sighting per target and at most 5,000 guild battle
+events from the latest 90 days. The authenticated Kill List page shows
+last-seen zones/times and read-only battle history; permission to edit targets
+is unchanged. Reports are trusted collector/client claims, not independently
+verified game combat. Personal lists, personal observations and shared drafts
+are excluded by the Desktop allowlist. Target removal also retires its reports;
+old creation history cannot be attached to a re-added target.
+
+Update the API/web, Desktop and main addon as one candidate. An old API that
+omits observation return data causes a visible Desktop error, preserving the
+previous helper file rather than claiming success. AppHelper code is unchanged.
+Backups include observation history and restore preserves original evidence
+timestamps (it does not rewrite a past battle as a new one). Guild-data wipe
+clears shared observations, and pre-reset uploads cannot restore them.
+Game checks still need real client evidence: restricted event values and death
+recap fields can prevent attribution; the addon does not guess a killer or
+bypass restrictions.
 
 For every server upgrade, select/extract the new source while preserving
 `.env` and `data`, then run from that deployed project directory:
@@ -523,6 +566,12 @@ PWA push feature planned for C4.
 
 See [Resource safeguards and monitoring](#resource-safeguards-and-monitoring)
 for disk-pressure checks, backup mount identity, and independent outage alerts.
+
+The backup sidecar uses the Alpine 3.24 branch (3.24.4 at the November 5, 2026
+validation), with SQLite installed from that branch's package repository.
+This changes container tooling, not database paths, backup settings or scheduling.
+Keep existing data and backup mounts when upgrading; use the backup-verifying
+updater below rather than restarting production solely to test an image.
 
 The Alpine sidecar runs once at startup, then daily at midnight UTC via cron. SQLite's
 online `.backup` API takes a consistent snapshot while WAL writes continue.

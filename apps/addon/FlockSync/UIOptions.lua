@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 -- Settings window: Role & Main, availability/lockouts, display and feature toggles.
-local PANEL_TOP = -52
+local PANEL_TOP = -78
 local window, rolePanel
 
 local function countTracked()
@@ -31,7 +31,9 @@ local statusFrame = CreateFrame("Frame")
 statusFrame:RegisterEvent("PLAYER_LOGIN")
 statusFrame:RegisterEvent("PLAYER_GUILD_UPDATE")
 statusFrame:RegisterEvent("GUILD_ROSTER_UPDATE")
-statusFrame:SetScript("OnEvent", refreshStatus)
+statusFrame:SetScript("OnEvent", function(_, event, unit)
+    if ns.IsOwnGuildEvent(event, unit) then refreshStatus() end
+end)
 
 StaticPopupDialogs["FLOCKSYNC_CONFIRM_OFFICER_MODE"] = {
     text = "Warning: Forcing Officer Mode allows this client to intercept and store all guild "
@@ -108,11 +110,12 @@ local function buildRolePanel(container)
 end
 
 local function createWindow()
-    window = ns.CreateWindow("FlockSyncOptionsFrame", "FlockSync Options", 450, 444)
+    window = ns.CreateWindow("FlockSyncOptionsFrame", "FlockSync Options", 450, 474)
     local tabs = ns.CreateTabHost(window, PANEL_TOP)
     tabs.Add("role", "Role & Main", 10, -28, 110, buildRolePanel)
     tabs.Add("availability", "Availability & Lockouts", 122, -28, 165, ns.BuildAvailabilityPanel)
     tabs.Add("settings", "Display & Features", 289, -28, 150, ns.BuildSettingsPanel)
+    tabs.Add("killlist", "Kill List", 10, -54, 85, ns.BuildKillSettings)
     window.tabs = tabs
 end
 

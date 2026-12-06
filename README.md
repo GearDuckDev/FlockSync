@@ -7,9 +7,12 @@ and a **guild-hosted web dashboard**. Members share their character data in game
 officers collect it and bring roster management and planning onto the web.
 Built by **GearDuckDev** for **WoW Forever, Interface 16001**.
 
-**Release-channel, still pre-1.0.** Features continue to evolve. This project does
-not claim official server endorsement or guarantee that its use is ban-safe.
-Confirm your server's rules before using the addon and desktop bridge.
+**FlockSync 1.0.0 is the feature-complete release of the guild-management
+toolkit.** The addon, Windows sync companion, and self-hosted dashboard bring
+character sharing, guild planning, crafting, and shared guild tools together.
+The project remains maintained; see the release notes for changes. FlockSync
+does not claim official server endorsement or guarantee that its use is
+ban-safe. Confirm your server's rules before using the addon and desktop bridge.
 
 [Downloads](https://github.com/GearDuckDev/FlockSync/releases) |
 [Server setup](./DEPLOYMENT.md) | [Release notes](./RELEASE-NOTES.md) |
@@ -33,7 +36,7 @@ simulated. The two sets are labeled separately.
 ### Addon: useful item tooltips
 ![In-game item tooltip showing guild gear-goal and crafter information](./docs/screenshots/addon-tooltip.png)
 
-### Web: roster and linked characters
+### Web: roster and characters
 ![Web roster showing mains, alts, roles, and availability using demo data](./docs/screenshots/web-roster.png)
 
 ### Web: plan the lineup
@@ -61,6 +64,9 @@ configured server for dashboard and server-returned information.
 There is **one main addon**, not separate member/officer editions. CurseForge
 updates the main addon only. Officers using CurseForge can extract just
 `FlockSync_AppHelper` from the GitHub bundle alongside their managed installation.
+After that, the desktop app keeps AppHelper updated automatically: it waits
+until WoW is closed, verifies the official download, keeps a backup in
+`FlockSync-Updates\backup`, and skips linked development folders.
 
 ## What you can do
 
@@ -76,6 +82,122 @@ Shared views depend on the last received snapshot, not a continuous website
 connection. Profession recipes require opening each profession window in game.
 Item search is a bounded local cache, not a complete game-item database.
 
+#### Kill List: guild sharing and setup
+
+The six-page first-time walkthrough now explains crafting orders, group-play
+availability and the optional Kill List. **Accepting Orders** (the
+**Accepting Guild Crafting Requests** checkbox in `/fs prof`) defaults on for
+characters without a saved choice; existing opt-outs stay off. Open each
+profession window to share its recipes. This is a crafting-availability flag,
+not an automated order/trade system.
+
+The availability page explains account-wide timezone, days and play hours for
+raids, dungeons and PvP. By default, Finish opens the existing availability
+editor; uncheck that option to skip it. Use `/fs availability` later.
+Unset availability defaults are not published as your schedule.
+
+Enable Kill List per character with `/fs killoptions`, then use `/fs kill`,
+`/fs kill add [player name]`, or the enemy-player portrait action. Without a
+typed name the add command uses your current enemy-player target when readable.
+Enter the full **First Last** player name. The current realm is automatic and
+is not shown as a separate field; saved realm identity remains internal.
+
+- Shared and Personal start unchecked; choose either or both to enable OK.
+  Selecting **Guild Shared** sends the target and note to online guildmates
+  when you save; no separate Publish step for new additions. Existing legacy
+  drafts stay private until you explicitly Publish them.
+  If current guild-roster identity is unavailable or the sending queue is
+  full, saving reports an error and leaves the editor open; neither destination
+  is added if both were selected. Retry when the roster/queue is ready.
+  Personal entries are character-local and excluded from messages and uploads.
+- Reasons allow 500 Unicode characters. The list shows at most 80 characters
+  including truncation; notes do not appear in tooltips.
+- Personal reasons are editable. Any current online guild member can add,
+  edit, remove, and publish shared targets in game. Removal asks for confirmation
+  and affects only that list. Same-second changes require retry.
+- Disabling Personal keeps entries but ignores personal-only targets; disabling
+  Kill List preserves entries and hides its tab; shared sync continues.
+- Login/finishing setup requests catch-up. `/fs kill sync` retries (once per
+  minute). Guild-rank officers can relay the complete verified live list;
+  members can reannounce only their own unedited additions/removals. At least
+  one online client retaining an eligible copy is needed for immediate recovery.
+  Published shared entries now persist through officer Desktop sync; personal
+  entries and drafts never upload. Server recovery requires the collector's
+  logout -> successful Desktop sync -> login sequence, then automatic guild relay.
+- Removal markers persist so old copies cannot restore removed entries.
+  Equal-time conflicts are rejected; an officer must retry the intended change
+  in a later second. Local drafts conflicting with a guild entry are preserved:
+  remove the unwanted draft, then request sync to receive the guild record.
+- Messages are chunked/throttled on a separate guild prefix. Sending can take
+  time for long notes/lists; stay online until delivery. Queue-full errors leave
+  the local change unsent and ask for retry. Catch-up failure is reported.
+- The authenticated API lets any signed-in user add shared targets, edit their
+  reasons, or remove them. Use the website **Kill List** tab to search existing
+  entries and make changes; collector sync returns website changes to the game.
+  Refresh after conflicts before retrying.
+- Readable enemy players are detected on target, mouseover, focus, group-target
+  and nameplate events, including late name/faction updates. Login/zone changes
+  check existing units; no periodic scan or combat-log access is used.
+  Cross-realm names stay separate from the GUID's server ID. Popup and sound default on after opt-in and have
+  separate settings, with a 60-second cooldown per target. Remote reports
+  update last-seen data but never trigger local nearby alerts. Nothing can
+  detect players the client does not expose; enable enemy nameplates for nearby
+  detection without first targeting or mousing over someone.
+- Alerts last 12 seconds and can be clicked to target the displayed player's
+  full name outside combat. WoW forbids configuring a new secure target button
+  in combat, so click targeting is hidden during combat; popup/sound still work.
+  It rearms after combat only if the alert is still visible, never for a stale target.
+- Nameplate skulls are automatic local overlays for listed enemies, default on
+  for new settings. Existing choices are preserved: enable **Local-only
+  nameplate skull** in `/fs killoptions` if it was previously off. These are not
+  raid marks, are visible only to you, and never invoke protected marking APIs.
+- Every listed enemy has a personal win/loss total and win percentage in the
+  list and alert. Records are separate per character, survive reloads, and never
+  sync to guildmates or the server. Your own verified killing blows and fresh,
+  explicit fatal death recaps count automatically; a party member's killing
+  blow does not count as your win. No old shared history is imported into totals.
+  Existing guild battle-history reporting remains separate and follows its setting.
+- If an engaged listed enemy dies without proven credit, confirm the win or
+  choose **Skip / not sure**. Outside battlegrounds/arenas, a readable unlisted
+  killer prompts before adding them to your personal list and recording a loss.
+  With no fresh fatal recap, select a recent engaged opponent only if you know
+  they killed you. Uncertain confirmations are private, never shared evidence.
+  No recent readable PvP opponent means no attribution or prompt; NPC deaths are
+  not guessed from nearby players. Enable your personal list to accept new killers.
+- Each entry shows its latest reported zone/time (`MM-DD-YYYY HH:MM`, local
+  timezone) and a History button. Hide history independently from reporting.
+  Turn off **Share sightings and battles** to keep new reports character-local;
+  turning it back on does not publish that private interval's history.
+  Personal-only observations/history stay character-local; shared drafts do
+  not generate shared reports.
+- Battle attribution uses readable `PARTY_KILL` participant GUIDs or your own
+  fresh death recap with explicit fatal damage and readable identities.
+  Unreadable/secret data, nonfatal hits, stale recaps, unknown enemies and
+  ambiguous killers never create shared battle reports. Pet kills without a readable
+  party/guild player identity and deaths without sufficient evidence are not
+  attributed. Client-specific event/recap support requires game acceptance.
+- Published sightings and verified battles travel through the same bounded
+  guild transport and collector Desktop/server/helper path. Login catch-up
+  starts automatically, newest observations first after target records; large
+  histories may take substantial online time. A native guild-rank officer can
+  recover reports retained by other clients or the server. These are
+  roster-attested client reports, not a server-verified combat log.
+- Battle history retains 90 days and at most 5,000 guild events; each target
+  retains one latest sighting. Duplicate battle reports within five seconds
+  from the same killer/victim are combined. Removing/recreating a target does
+  not attach its old history to the new creation. Permanent target removal
+  markers are not subject to history retention.
+
+**Release behavior:** friendly-player portrait additions are disabled. Target-based
+`/fs kill add` requires a readable enemy player; NPCs and unreadable data are
+excluded. Typed names remain supported without proving hostility. Existing saved
+entries are preserved, including previous test entries; remove unwanted test
+entries through the UI. Friendly players do not trigger sightings, alerts or skulls.
+
+Existing users are not forced through setup again. To revisit it, use
+**Reset First-Time Walkthrough** in Options > Display & Features; scanning and
+broadcasting pause until Finish. Existing saved choices are preserved.
+
 ### On the web
 | Tab | Purpose |
 | --- | --- |
@@ -86,7 +208,8 @@ Item search is a bounded local cache, not a complete game-item database.
 | Gear Goals | Find players chasing the same item or sharing run-note keywords |
 | Attunements | Group by the main's step; expand initially collapsed alts to see their individual progress |
 | Loot & Attendance | Recorded loot and 30/60/90-day attendance, counting mains and alts as one player |
-| Officer Tasks | Character-linked task board for officers/admins |
+| Officer Tasks | Officer task board for guild-character follow-up |
+| Kill List | Signed-in users add targets, edit reasons, and remove shared entries |
 | Admin Settings | Account roles, database backup/restore, persistent backup folders, guild-data wipe, and server update notices |
 | Theme Settings | Custom UI/page colors, optional backgrounds, custom uploads, admin defaults, and personal overrides |
 
@@ -95,6 +218,58 @@ sync. Guild identity is stored in SQLite and included in subsequent backups:
 restore brings back that snapshot's guild name, while wipe clears it until a new
 collector sync. Older backups have no guild identity; sync a collector and refresh
 the dashboard to populate it.
+
+### Member group views
+
+All signed-in members can view every guild Team Builder lineup and recruitment
+callout. Only officers/admins can create, edit, or delete group lineups. Weekly
+guild availability, crafting and gear-goal views remain guild-wide.
+
+In-game Raid Schedule shows the guild's scheduled RAID teams to guild members.
+The existing in-game schedule snapshot contains RAID teams only; website
+dungeon/PvP groups remain available on the website, not newly added here.
+Changes reach the game through the existing Desktop sync and officer-relay flow.
+
+The existing in-game officer snapshot relay delivers crafting recipes and
+gear-goal matches to ordinary members without Desktop/AppHelper or collector
+permissions, including tooltip information. Login requests catch-up automatically;
+an online collector with a desktop-sourced snapshot is needed. Simulated Lua
+clients verify relay, late joins, caching and guild isolation; the maintainer
+also accepted live-client crafting/goal relay before the persistence changes.
+The new persistence/ownership return still needs its own live-client acceptance.
+
+### Shared kill-list persistence preview
+
+Use matching candidate API, Desktop and main addon builds. Desktop uploads only
+published records from the collector's guild/realm and returns durable shared
+records, including removal markers. Keep WoW logged out while Desktop writes
+AppHelper; log back in afterward. The ordinary member needs neither Desktop nor
+AppHelper. New Guild Shared additions send automatically on save; subsequent delivery/
+login catch-up is automatic, with `/fs kill sync` only an optional recovery tool.
+Native guild-roster officers must be online to redistribute server-returned
+changes. A website-only collector can upload/load its own helper but cannot
+assert roster-officer authority to peers.
+
+The website **Kill List** tab searches names, realms, authors and reasons.
+It never displays personal records or private drafts. Any signed-in user may
+add targets, edit reasons (up to 500 Unicode characters), or remove shared
+entries; shared removals require confirmation. Collector sync returns web
+changes to the game. The page refreshes on focus, every minute and with
+**Refresh Kill List**. Concurrent changes fail explicitly and keep the draft;
+refresh, then cancel/reopen the editor before retrying if the entry changed.
+
+Upserts require strictly newer server-second timestamps. Equal-time conflicts
+fail explicitly; refresh/retry the intended change later. A stale copy or an
+old creation edited after deletion cannot restore a target: re-add in game.
+Original author/creation identity is retained by note edits. The server trusts
+authenticated collectors to attest guild messages; this is not game-account
+cryptographic verification. Do not treat website links as in-game officer grants.
+
+SQLite backups include shared records/removals. Restore advances their sync
+timestamps past the restore reset fence while retaining author/creation
+identity; guild-data wipe clears them. Normal sync never deletes a server entry
+merely because it was absent from an upload. Lists are validated/bounded to
+5,000 records per upload/return; larger sets need a future paged transport.
 
 ### Database administration
 
@@ -256,7 +431,7 @@ Web API configuration uses `VITE_API_BASE_URL` (production `/api`, development
 | `apps/addon` | Lua 5.1 main addon and AppHelper |
 
 Validate with `pnpm run typecheck` and `pnpm build`. Package with
-`.\scripts\package-release.ps1 -ReleaseVersion 0.7.1`; see
+`.\scripts\package-release.ps1 -ReleaseVersion <new-version>`; see
 [RELEASES.md](./RELEASES.md) for tests, all six downloads, and publishing rules.
 Update checks compare component versions, not the overall release tag.
 

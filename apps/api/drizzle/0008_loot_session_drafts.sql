@@ -1,4 +1,4 @@
-CREATE TABLE `loot_session_audit` (
+CREATE TABLE IF NOT EXISTS `loot_session_audit` (
 	`id` text PRIMARY KEY NOT NULL,
 	`session_id` text NOT NULL,
 	`revision` integer NOT NULL,
@@ -12,8 +12,8 @@ CREATE TABLE `loot_session_audit` (
 	FOREIGN KEY (`session_id`) REFERENCES `loot_sessions`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `loot_session_audit_revision_idx` ON `loot_session_audit` (`session_id`,`revision`);--> statement-breakpoint
-CREATE TABLE `loot_sessions` (
+CREATE UNIQUE INDEX IF NOT EXISTS `loot_session_audit_revision_idx` ON `loot_session_audit` (`session_id`,`revision`);--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS `loot_sessions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`instance_name` text NOT NULL,
@@ -26,4 +26,4 @@ CREATE TABLE `loot_sessions` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX `loot_sessions_schedule_idx` ON `loot_sessions` (`scheduled_at`,`id`);
+CREATE INDEX IF NOT EXISTS `loot_sessions_schedule_idx` ON `loot_sessions` (`scheduled_at`,`id`);

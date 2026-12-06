@@ -3,8 +3,16 @@ import { AttendanceRecordSchema, LootRecordSchema } from "./ledger.js";
 import { CharacterSchema } from "./player.js";
 import { AddonReleaseCatalogSchema } from "./releases.js";
 import { GuildIdentitySchema } from "./guild.js";
+import { SharedKillListSchema } from "./killList.js";
+import { KillObservationsSchema } from "./killObservations.js";
 
 const CollectorGuildSchema = GuildIdentitySchema;
+const LegacyCharacterLinkSchema = z.object({
+  characterGuid: z.string().trim().min(1).max(80).refine(
+    (value) => !/[\u0000-\u001f\u007f|]/u.test(value), "Unsupported character"
+  ),
+  ownerKey: z.string().min(1).max(128)
+}).strict();
 
 export const OfficerSyncPayloadSchema = z.object({
   addonVersion: z.string().min(1),
@@ -13,6 +21,8 @@ export const OfficerSyncPayloadSchema = z.object({
   collectorGuild: CollectorGuildSchema.optional(),
   includeHelperReleases: z.boolean().optional(),
   characters: z.array(CharacterSchema),
+  sharedKillList: SharedKillListSchema.optional(),
+  sharedKillObservations: KillObservationsSchema.optional(),
   lootHistory: z.array(LootRecordSchema).optional(),
   attendanceHistory: z.array(AttendanceRecordSchema).optional()
 }).strict();
@@ -69,6 +79,9 @@ export const ServerReturnPayloadSchema = z.object({
   craftersIndex: z.array(GuildCrafterSummarySchema).optional(),
   upcomingRaids: z.array(GuildUpcomingRaidSummarySchema).optional(),
   goalMatches: z.array(GuildGoalMatchSummarySchema).optional(),
+  sharedKillList: SharedKillListSchema.optional(),
+  sharedKillObservations: KillObservationsSchema.optional(),
+  characterLinks: z.array(LegacyCharacterLinkSchema).optional(),
   addonReleases: AddonReleaseCatalogSchema.optional(),
   helperReleases: AddonReleaseCatalogSchema.optional()
 }).strict();

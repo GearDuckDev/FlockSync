@@ -12,6 +12,8 @@ import { purgeCharacter } from "../services/purge.service.js";
 import { releaseCatalog } from "../services/releases.service.js";
 import { db } from "../db/index.js";
 import { guildIdentity } from "../db/schema.js";
+import { KillSyncConflict } from "../services/killList.service.js";
+import { normalizeSyncRealms } from "../services/realmIdentity.js";
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -25,27 +27,41 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     onRequest: [app.authenticate, app.requireOfficer],
     bodyLimit: 10 * 1024 * 1024
   }, async (request, reply) => {
-    const payload = OfficerSyncPayloadSchema.safeParse(request.body);
-    if (!payload.success) {
+    const parsed = OfficerSyncPayloadSchema.safeParse(request.body);
+    if (!parsed.success) {
       return reply.code(400).send({ error: "Invalid officer sync payload" });
     }
-    if (payload.data.collectorGuild
-      && payload.data.collectorGuild.realm !== payload.data.officerCharacter.realm) {
-      return reply.code(400).send({ error: "Collector guild realm must match the synced character" });
+    const data = normalizeSyncRealms(parsed.data);
+    const now = Math.floor(Date.now() / 1000);
+    // Guild data is matched by guild name; entries may come from any server of a connected realm.
+    if (data.sharedKillList?.length && (!data.collectorGuild
+      || data.sharedKillList.some((entry) => entry.updatedAt > now + 30))) {
+      return reply.code(400).send({ error: "Shared kills require collector guild identity and valid clock" });
+    }
+    if (data.sharedKillObservations?.length && (!data.collectorGuild
+      || data.sharedKillObservations.some((entry) => entry.timestamp > now + 30))) {
+      return reply.code(400).send({ error: "Observations require collector guild identity and valid clock" });
     }
 
-    const result = await processOfficerSync(payload.data, request.user.id);
+    let result: Awaited<ReturnType<typeof processOfficerSync>>;
+    try {
+      result = await processOfficerSync(data, request.user.id);
+    } catch (error) {
+      if (!(error instanceof KillSyncConflict)) throw error;
+      request.log.warn({ by: request.user.id, error: error.message }, "Kill-list upload conflict");
+      return reply.code(409).send({ error: error.message });
+    }
     const addonReleases = releaseCatalog.cachedAddonReleases((error) => {
       app.log.warn({ err: error }, "Addon release metadata unavailable; sync remains successful");
     });
-    const helperReleases = payload.data.includeHelperReleases
+    const helperReleases = data.includeHelperReleases
       ? releaseCatalog.cachedHelperReleases((error) => {
         app.log.warn({ err: error }, "AppHelper release metadata unavailable; sync remains successful");
       }) : undefined;
     return ServerReturnPayloadSchema.parse({
       ...result, ...(addonReleases === undefined ? {} : { addonReleases }),
-      ...(payload.data.collectorGuild === undefined ? {} : {
-        authorizedCollectorGuild: payload.data.collectorGuild
+      ...(data.collectorGuild === undefined ? {} : {
+        authorizedCollectorGuild: data.collectorGuild
       }),
       ...(helperReleases === undefined ? {} : { helperReleases })
     });

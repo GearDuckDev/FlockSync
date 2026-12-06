@@ -62,11 +62,11 @@ test("admin backup, restore, folder setting, and wipe preserve safety", async ()
     assert.equal(login.status, 200, output);
     const token = login.body.token;
     assert.deepEqual((await call("GET", "/api/guild", token)).body, { guild: null });
-    const syncedGuild = { name: "Test Guild", realm: "Realm" };
+    const syncedGuild = { name: "Test Guild", realm: "1" };
     const guildSync = await call("POST", "/api/sync", token, {
       addonVersion: "test", exportedAt: 100, collectorGuild: syncedGuild,
       officerCharacter: {
-        guid: "guild-character", name: "Guild Member", realm: "Realm", classId: 1, level: 60,
+        guid: "Player-1-0000000A", name: "Guild Member", realm: "1", classId: 1, level: 60,
         isActive: true, role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: 100 },
         gear: { items: [], updatedAt: 100 }, lastSeenAt: 100
       },
@@ -139,6 +139,8 @@ test("admin backup, restore, folder setting, and wipe preserve safety", async ()
     try {
       assert.equal(verifyWiped.prepare("SELECT count(*) AS n FROM theme_defaults").get().n, 0);
       assert.equal(verifyWiped.prepare("SELECT count(*) AS n FROM users").get().n, 1);
+      assert.equal(verifyWiped.prepare("SELECT count(*) AS n FROM character_ownerships").get().n, 0);
+      assert.equal(verifyWiped.prepare("SELECT count(*) AS n FROM character_ownership_audit").get().n, 0);
     } finally { verifyWiped.close(); }
 
     const stale = await call("POST", "/api/sync", token, {
@@ -159,6 +161,28 @@ test("admin backup, restore, folder setting, and wipe preserve safety", async ()
     assert.equal(stale.body.databaseResetAt, wiped.body.databaseResetAt);
     const roster = await call("GET", "/api/roster", token);
     assert.deepEqual(roster.body, []);
+
+    const freshSeenAt = wiped.body.databaseResetAt + 2;
+    const main = {
+      guid: "post-wipe-main", name: "Pirani", realm: "Realm", classId: 1, level: 60,
+      isActive: true,
+      role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: freshSeenAt },
+      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt
+    };
+    const linkedAlt = {
+      guid: "post-wipe-alt", name: "Spoolmon", realm: "Realm", classId: 1, level: 60,
+      mainCharacterGuid: main.guid, mainCharacterName: main.name, isActive: true,
+      role: { primaryRole: "HEALER", offSpecEnabled: false, updatedAt: freshSeenAt },
+      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt
+    };
+    const freshSync = await call("POST", "/api/sync", token, {
+      addonVersion: "test", exportedAt: freshSeenAt, officerCharacter: main, characters: [linkedAlt]
+    });
+    assert.equal(freshSync.status, 200, JSON.stringify(freshSync.body));
+    const freshRoster = await call("GET", "/api/roster", token);
+    assert.equal(freshRoster.status, 200);
+    assert.equal(freshRoster.body.length, 2);
+    assert.equal(freshRoster.body.find((character) => character.guid === linkedAlt.guid).mainCharacterGuid, main.guid);
   } finally {
     await stop();
     await rm(directory, { recursive: true, force: true });

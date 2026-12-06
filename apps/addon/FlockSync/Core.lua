@@ -17,12 +17,26 @@ function ns.GetPlayerFullName()
     return full
 end
 
+-- PLAYER_GUILD_UPDATE also fires for nearby units (nameplates, targets); only
+-- this character's own guild changes should trigger guild-wide work.
+function ns.IsOwnGuildEvent(event, unit)
+    if event ~= "PLAYER_GUILD_UPDATE" or unit == nil or unit == "" or unit == "player" then
+        return true
+    end
+    return UnitIsUnit ~= nil and UnitIsUnit(unit, "player") == true
+end
+
 function ns.RegisterAccountCharacter()
+    ns.MigrateRealmIdentity()
     local guid = UnitGUID("player")
     local name = ns.GetPlayerFullName()
-    local realm = GetRealmName()
+    local realm = ns.GetPlayerRealm()
     local _, _, classId = UnitClass("player")
     if not guid or not name or not realm or not classId then
+        if guid and not realm and not ns.missingRealmNotified then
+            ns.missingRealmNotified = true
+            print("FlockSync: Server id unavailable from this character's GUID; /reload to retry.")
+        end
         return
     end
     FlockSyncDB.accountCharacters[guid] = {
@@ -43,6 +57,10 @@ function ns.RemoveAccountCharacter(guid)
     FlockSyncDB.accountCharacters[guid] = nil
     FlockSyncDB.profiles[guid] = nil
     FlockSyncDB.characters[guid] = nil
+    if FlockSyncDB.killListCharacters then FlockSyncDB.killListCharacters[guid] = nil end
+    if type(FlockSyncDB.accountMain) == "table" and FlockSyncDB.accountMain.guid == guid then
+        FlockSyncDB.accountMain = nil
+    end
     for _, profile in pairs(FlockSyncDB.profiles) do
         if profile.mainCharacterGuid == guid then
             profile.mainCharacterGuid = nil
@@ -68,6 +86,8 @@ function ns.MergeCharacter(incoming)
         return
     end
     local existing = FlockSyncDB.characters[incoming.guid]
+    -- Older senders broadcast a realm name (or ""); the GUID is authoritative.
+    incoming.realm = ns.GuidServerId(incoming.guid) or incoming.realm
     if not existing then
         FlockSyncDB.characters[incoming.guid] = incoming
         return

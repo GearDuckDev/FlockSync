@@ -27,7 +27,7 @@ function UnitGUID(unit)
     if unit and unit:match("^raid(%d+)$") then
         return "Raid-Member-" .. unit:match("^raid(%d+)$")
     end
-    return "Player-Test"
+    return "Player-1-Test"
 end
 function UnitName() return "Tester" end
 function GetUnitName() return "Tester Two" end
@@ -43,6 +43,9 @@ function GetInventoryItemLink(_, slot)
 end
 function GetInventoryItemID(_, slot)
     if slot == 7 and pants then return 100 end
+end
+function GetInventoryItemTexture(_, slot)
+    if slot == 7 and pants then return "test-pants-texture" end
 end
 C_Timer = {
     After = function(_, callback) timers[#timers + 1] = callback end,
@@ -61,10 +64,11 @@ C_ChatInfo = {
 }
 ns.IsOnboarded = function() return onboarded end
 ns.GetProfile = function()
-    FlockSyncDB.profiles["Player-Test"] = FlockSyncDB.profiles["Player-Test"] or {
+    FlockSyncDB.profiles["Player-1-Test"] = FlockSyncDB.profiles["Player-1-Test"] or {
         role = { primaryRole = "DPS", offSpecEnabled = false, updatedAt = 1 },
+        gear = { items = {}, updatedAt = 0 },
     }
-    return FlockSyncDB.profiles["Player-Test"]
+    return FlockSyncDB.profiles["Player-1-Test"]
 end
 ns.IsPlayerOfficer = function() return officer end
 ns.ReviveStaleCharacter = function() end
@@ -75,7 +79,10 @@ ns.ShowStartupWindow = function() end
 local function load(name)
     assert(loadfile("apps/addon/FlockSync/" .. name .. ".lua"))("FlockSync", ns)
 end
+load("Ruleset")
+load("RealmMigration")
 load("Core")
+load("KillListText")
 load("Attunements")
 load("Professions")
 load("GearGoals")
@@ -105,14 +112,14 @@ local function drainTickers()
 end
 
 ns.PublishLocalScan()
-assert(FlockSyncDB.characters["Player-Test"].gear.items[1].slotId == 7)
-assert(FlockSyncDB.characters["Player-Test"].lastSeenAt == 100)
+assert(FlockSyncDB.characters["Player-1-Test"].gear.items[1].slotId == 7)
+assert(FlockSyncDB.characters["Player-1-Test"].lastSeenAt == 100)
 now, pants = 200, false
-fire("PLAYER_EQUIPMENT_CHANGED")
+fire("PLAYER_EQUIPMENT_CHANGED", 7, false)
 assert(#timers == 1)
 -- Logout may happen before the debounced two-second equipment scan.
 fire("PLAYER_LOGOUT")
-local character = FlockSyncDB.characters["Player-Test"]
+local character = FlockSyncDB.characters["Player-1-Test"]
 assert(#character.gear.items == 0, "Removed pants must disappear from the exported character")
 assert(character.gear.updatedAt == 200)
 assert(character.lastSeenAt == 200)
@@ -120,13 +127,13 @@ assert(FlockSyncDB.exportedAt == 200)
 assert(#messages == 0, "Logout capture must not broadcast")
 assert(FlockSyncDB.collectorGuild == nil, "Guildless scans must not request a collector grant")
 
-ns.MergeCharacter({ guid = "Player-Test", gear = { updatedAt = 100, items = { { slotId = 7 } } }, lastSeenAt = 100 })
+ns.MergeCharacter({ guid = "Player-1-Test", gear = { updatedAt = 100, items = { { slotId = 7 } } }, lastSeenAt = 100 })
 assert(#character.gear.items == 0, "Older guild echoes must not restore removed gear")
 assert(character.lastSeenAt == 200)
 
 guilded = true
 ns.CaptureLocalScan()
-assert(FlockSyncDB.collectorGuild.name == "Guild" and FlockSyncDB.collectorGuild.realm == "Realm")
+assert(FlockSyncDB.collectorGuild.name == "Guild" and FlockSyncDB.collectorGuild.realm == "1")
 local remote = { guid = "Other", name = "Other", realm = "Realm", gear = { updatedAt = 201, items = {} }, lastSeenAt = 201 }
 local _, chunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = remote, guild = "Guild" }))
 for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end
@@ -137,25 +144,31 @@ assert(FlockSyncDB.characters.Other.lastSeenAt == 201, "Officers must still aggr
 load("Officer")
 FlockSyncHelperDB = {
     isAuthorizedOfficer = true,
-    authorizedCollectorGuild = { name = "Guild", realm = "Realm" },
+    authorizedCollectorGuild = { name = "Guild", realm = "1" },
 }
 assert(ns.GetOfficerStatusReason() == "Website Officer/Admin (Same Guild)")
 remote.guid = "WebsiteCollected"
 _, chunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = remote, guild = "Guild" }))
 for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end
 assert(FlockSyncDB.characters.WebsiteCollected, "Website-authorized low-rank alt must catch guild broadcasts")
-FlockSyncHelperDB.authorizedCollectorGuild.realm = "OtherRealm"
+FlockSyncHelperDB.authorizedCollectorGuild.realm = "2"
+remote.guid = "OtherServerCollected"
+_, chunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = remote, guild = "Guild" }))
+for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end
+assert(FlockSyncDB.characters.OtherServerCollected, "A same-guild grant from another connected-realm server still collects")
+FlockSyncHelperDB.authorizedCollectorGuild.name = "Other Guild"
 remote.guid = "NotAuthorized"
 _, chunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = remote, guild = "Guild" }))
 for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end
 assert(FlockSyncDB.characters.NotAuthorized == nil, "Mismatched collector grant must not catch broadcasts")
+FlockSyncHelperDB.authorizedCollectorGuild.name = "Guild"
 onboarded, now = false, 300
 fire("PLAYER_LOGOUT")
 assert(character.lastSeenAt == 200, "Onboarding must still gate capture")
 
 -- 1. Outbound CHARACTER queue coalescing, guild-name retry recovery & background event deduplication
 onboarded = true
-FlockSyncHelperDB.authorizedCollectorGuild.realm = "Realm"
+FlockSyncHelperDB.authorizedCollectorGuild.realm = "1"
 drainTimers()
 drainTickers()
 messages, tickers, timers = {}, {}, {}
@@ -233,7 +246,7 @@ local boundaryLoot = {
     id = "LTester Two-18803-20",
     itemId = 18803,
     itemLink = epicLink,
-    recipientGuid = "Player-Test",
+    recipientGuid = "Player-1-Test",
     recipientName = "Tester Two",
     instanceName = "Molten Core",
     timestamp = 1200,
@@ -275,7 +288,7 @@ now = 1305
 assert(ns.ScanProfessions("tradeskill") == true, "Scanning second profession must record changes")
 ns.PublishLocalScan()
 drainTickers()
-assert(#FlockSyncDB.characters["Player-Test"].professions.primary == 2)
+assert(#FlockSyncDB.characters["Player-1-Test"].professions.primary == 2)
 -- Now player drops Tailoring, opens the FlockSync profession summary first, then scans/publishes
 activeProfessions = { "Alchemy", "Herbalism" }
 now = 1310
@@ -285,7 +298,7 @@ assert(ns.ScanProfessions("tradeskill") == true,
     "Opening ProfessionSummary before TradeSkill must not prevent ScanProfessions from reporting the dropped profession")
 ns.PublishLocalScan()
 drainTickers()
-local profPayload = FlockSyncDB.characters["Player-Test"].professions
+local profPayload = FlockSyncDB.characters["Player-1-Test"].professions
 assert(#profPayload.primary == 1 and profPayload.primary[1].name == "Alchemy" and profPayload.updatedAt >= 1310,
     "Dropped professions must clear from exported character record even after ProfessionSummary ran")
 
@@ -392,4 +405,26 @@ ns.AutoInviteRaid({ name = "40-Man Raid", assignments = assignments })
 assert(converted == true, "Existing party must convert to raid immediately when inviting >5 raid members")
 assert(#invited == 40, "All 40 online assigned raid members must be invited")
 
-print("Local scan export, logout flush, empty gear, epochs and officer-only aggregation: passed")
+GetRealmName = function() return "" end
+GetNormalizedRealmName = function() return "" end
+now = 1600
+local scanned = ns.CaptureLocalScan()
+assert(scanned.realm == "1" and FlockSyncDB.collectorGuild.realm == "1", "Blank client realm uses the GUID server id")
+assert(FlockSyncDB.officerCharacter == "Tester Two (1)")
+assert(FlockSyncDB.accountCharacters["Player-1-Test"].realm == "1")
+GetRealmName = function() return "Display Realm" end
+assert(ns.GetPlayerRealm() == "1", "A native realm name never overrides the server id")
+assert(ns.GetOfficerStatusReason() == "Website Officer/Admin (Same Guild)")
+FlockSyncHelperDB.authorizedCollectorGuild.realm = "Display Realm"
+assert(ns.GetOfficerStatusReason() == "Website Officer/Admin (Same Guild)", "Grant realm labels are informational")
+FlockSyncHelperDB.authorizedCollectorGuild.realm = "1"
+-- Older senders broadcast a realm name or ""; the GUID is authoritative.
+local olderGuid = "Player-6932-00BB"
+ns.MergeCharacter({ guid = olderGuid, realm = "", lastSeenAt = 7 })
+assert(FlockSyncDB.characters[olderGuid].realm == "6932")
+ns.MergeCharacter({ guid = olderGuid, realm = "CAMWOW US2 Realm 6 PvP", lastSeenAt = 8 })
+assert(FlockSyncDB.characters[olderGuid].realm == "6932" and FlockSyncDB.characters[olderGuid].lastSeenAt == 8)
+UnitGUID = function() return "Player-6932-00AA" end
+assert(ns.GetPlayerRealm() == "6932", "Every server id resolves without a lookup table")
+UnitGUID = function() return "Player-Unknown" end
+assert(ns.GetPlayerRealm() == nil and ns.CaptureLocalScan() == nil, "Never guess an identity without a server id")print("Local scan export, logout flush, empty gear, epochs, officer aggregation and GUID server identity: passed")
