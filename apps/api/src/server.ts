@@ -10,6 +10,7 @@ import { ledgerRoutes } from "./routes/ledger.routes.js";
 import { lootSessionsRoutes } from "./routes/lootSessions.routes.js";
 import { hardReservesRoutes } from "./routes/hardReserves.routes.js";
 import { softReservesRoutes } from "./routes/softReserves.routes.js";
+import { lootLocksRoutes } from "./routes/lootLocks.routes.js";
 import { aliasesRoutes } from "./routes/aliases.routes.js";
 import { tasksRoutes } from "./routes/tasks.routes.js";
 import { syncRoutes } from "./routes/sync.routes.js";
@@ -55,6 +56,7 @@ export const buildServer = async () => {
   await app.register(lootSessionsRoutes, { prefix: "/api" });
   await app.register(hardReservesRoutes, { prefix: "/api" });
   await app.register(softReservesRoutes, { prefix: "/api" });
+  await app.register(lootLocksRoutes, { prefix: "/api" });
   await app.register(aliasesRoutes, { prefix: "/api" });
   await app.register(tasksRoutes, { prefix: "/api" });
   await app.register(usersRoutes, { prefix: "/api" });

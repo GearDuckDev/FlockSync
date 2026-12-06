@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LockedOverrideFields } from "./lockedOverride.js";
 
 const ReasonSchema = z.string().trim().min(3).max(500);
 const GuestNameSchema = z.string().trim().min(3).max(80)
@@ -11,11 +12,12 @@ const RecipientSchema = z.discriminatedUnion("kind", [
 export const HardReserveCreateSchema = z.object({
   itemId: z.number().int().positive().max(2147483647),
   recipient: RecipientSchema,
-  reason: ReasonSchema
+  reason: ReasonSchema,
+  ...LockedOverrideFields
 }).strict();
 export type HardReserveCreate = z.infer<typeof HardReserveCreateSchema>;
 
-export const HardReserveRemoveSchema = z.object({ reason: ReasonSchema }).strict();
+export const HardReserveRemoveSchema = z.object({ reason: ReasonSchema, ...LockedOverrideFields }).strict();
 export const HardReserveParamsSchema = z.object({ id: z.string().uuid(), reserveId: z.string().uuid() }).strict();
 export const HardReserveSchema = z.object({
   id: z.string().uuid(),

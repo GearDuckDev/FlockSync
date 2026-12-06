@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { RaidTeam } from '@flocksync/shared-types';
+import type { LootLockState, RaidTeam } from '@flocksync/shared-types';
 import { ApiError, fetchRaids } from '../../lib/api';
 import { fetchSoftReserveSession, linkLootRaidPlan } from '../../lib/apiSoftReserves';
 
 const field = 'rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm disabled:opacity-50';
 
-export const RaidPlanLink = ({ token, sessionId, onDirty }: {
-  token: string; sessionId: string; onDirty: (dirty: boolean) => void;
+export const RaidPlanLink = ({ token, sessionId, onDirty, lock, onChanged }: {
+  token: string; sessionId: string; onDirty: (dirty: boolean) => void; lock: LootLockState; onChanged: () => void;
 }): React.JSX.Element => {
   const [plans, setPlans] = useState<RaidTeam[]>([]);
   const [linked, setLinked] = useState('');
@@ -41,11 +41,16 @@ export const RaidPlanLink = ({ token, sessionId, onDirty }: {
   }, [sessionId, token]);
 
   const save = async (): Promise<void> => {
+    const reason = lock.status === 'LOCKED' ? window.prompt('Reason to change a locked loot raid:') : '';
+    if (reason === null) return;
+    if (lock.status === 'LOCKED' && reason.trim().length < 3) { setError('Enter a reason of at least 3 characters.'); return; }
     setError(null); setBusy(true);
     try {
-      await linkLootRaidPlan(token, sessionId, selected, revision);
+      await linkLootRaidPlan(token, sessionId, selected, revision, lock.status === 'LOCKED'
+        ? { expectedLockRevision: lock.revision, overrideReason: reason.trim() } : undefined);
       setRevision((value) => value === null ? 1 : value + 1);
       setLinked(selected); onDirty(false);
+      onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not link the raid plan.'); }
     finally { setBusy(false); }
   };

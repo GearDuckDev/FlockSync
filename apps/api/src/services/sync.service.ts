@@ -1,16 +1,20 @@
 import type {
   Character,
+  AuthUser,
   OfficerSyncPayload,
   ServerReturnPayload
 } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { characters, deletedCharacters, guildIdentity } from "../db/schema.js";
+import { characters, deletedCharacters, guildIdentity, raidTeams } from "../db/schema.js";
 import { listKillObservations, upsertKillObservations } from "./killObservations.service.js";
 import { and, eq } from "drizzle-orm";
 import { upsertAttendance, upsertLoot } from "./ledgerSync.service.js";
 import { buildGuildSnapshot } from "./snapshot.service.js";
 import { readDatabaseAdminState } from "./databaseAdminState.js";
 import { listSharedKills, upsertSharedKills } from "./killList.service.js";
+import { toTeam } from "./raids.service.js";
+import { linkedLoot } from "./raidLootLinks.service.js";
+import { publishIfLocked } from "./lootLocks.service.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -76,11 +80,12 @@ const freshCharacterAfterReset = (character: Character, resetAt: number): Charac
 
 export const processOfficerSync = async (
   payload: OfficerSyncPayload,
-  officerUserId: string
+  actor: AuthUser
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
   db.transaction((transaction) => {
+    const identityChanges = new Set<string>();
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
       const currentGuild = transaction.select().from(guildIdentity).get();
       if (!currentGuild || payload.exportedAt > currentGuild.updatedAt) {
@@ -111,7 +116,8 @@ export const processOfficerSync = async (
         .get();
 
       if (!existing) {
-        transaction.insert(characters).values(toCharacterValues(character, officerUserId, now)).run();
+        transaction.insert(characters).values(toCharacterValues(character, actor.id, now)).run();
+        identityChanges.add(character.guid);
         continue;
       }
 
@@ -147,6 +153,7 @@ export const processOfficerSync = async (
         updates.attunementsUpdatedAt = attunementsEpoch(character);
       }
       if (character.lastSeenAt >= existing.lastSeenAt) {
+        if (character.name !== existing.name || character.realm !== existing.realm) identityChanges.add(character.guid);
         updates.level = character.level;
         updates.name = character.name;
         updates.realm = character.realm;
@@ -169,6 +176,17 @@ export const processOfficerSync = async (
         transaction.update(characters).set(updates)
           .where(eq(characters.guid, character.guid))
           .run();
+      }
+    }
+
+    if (identityChanges.size) {
+      for (const row of transaction.select().from(raidTeams).all()) {
+        const team = toTeam(row);
+        if (!team.assignments.some((slot) => identityChanges.has(slot.characterGuid))
+          && !team.benchGuids.some((guid) => identityChanges.has(guid))) continue;
+        for (const link of linkedLoot(transaction, team.id)) {
+          publishIfLocked(transaction, link.sessionId, actor, "Roster sync refreshed character identity.");
+        }
       }
     }
 

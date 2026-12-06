@@ -76,3 +76,21 @@ export const softReserveAudit = sqliteTable("loot_soft_reserve_audit", {
   pickJson: text("pick_json").notNull(),
   timestamp: integer("timestamp").notNull()
 }, (table) => [index("loot_soft_reserve_audit_session_idx").on(table.sessionId)]);
+
+export const lootLockStates = sqliteTable("loot_lock_states", {
+  sessionId: text("session_id").primaryKey().references(() => lootSessions.id),
+  status: text("status", { enum: ["DRAFT", "LOCKED", "ARCHIVED"] }).notNull(),
+  revision: integer("revision").notNull()
+});
+
+export const lootLockHistory = sqliteTable("loot_lock_history", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull().references(() => lootSessions.id),
+  revision: integer("revision").notNull(),
+  action: text("action", { enum: ["LOCKED", "UPDATED", "REOPENED", "ARCHIVED"] }).notNull(),
+  actorId: text("actor_id").notNull(),
+  actorUsername: text("actor_username").notNull(),
+  reason: text("reason").notNull(),
+  snapshotJson: text("snapshot_json"),
+  timestamp: integer("timestamp").notNull()
+}, (table) => [uniqueIndex("loot_lock_history_revision_idx").on(table.sessionId, table.revision)]);

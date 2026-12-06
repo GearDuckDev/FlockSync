@@ -6,6 +6,7 @@ import {
 } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
 import { characters, hardReserveAudit, hardReserves, lootSessions } from "../db/schema.js";
+import { checkLootWrite, publishIfLocked } from "./lootLocks.service.js";
 
 type Row = typeof hardReserves.$inferSelect;
 const toReserve = ({ recipientJson, ...row }: Row): HardReserve =>
@@ -29,6 +30,8 @@ export const createHardReserve = (id: string, input: HardReserveCreate, actor: A
     if (!tx.select({ id: lootSessions.id }).from(lootSessions).where(eq(lootSessions.id, id)).get()) {
       return { ok: false as const, status: 404 as const, error: "Loot session not found" };
     }
+    const blocked = checkLootWrite(tx, id, actor, input);
+    if (blocked) return blocked;
     if (tx.select({ id: hardReserves.id }).from(hardReserves).where(and(
       eq(hardReserves.sessionId, id), eq(hardReserves.itemId, input.itemId)
     )).get()) return { ok: false as const, status: 409 as const, error: "This item already has a hard reserve for this raid." };
@@ -51,11 +54,17 @@ export const createHardReserve = (id: string, input: HardReserveCreate, actor: A
       id: randomUUID(), sessionId: id, actorId: actor.id, actorUsername: actor.username,
       action: "CREATED", reason: input.reason, reserveJson: JSON.stringify(reserve), timestamp: reserve.createdAt
     }).run();
+    publishIfLocked(tx, id, actor, input.overrideReason ?? input.reason);
     return { ok: true as const, reserve };
   });
 
-export const removeHardReserve = (id: string, reserveId: string, reason: string, actor: AuthUser) =>
+export const removeHardReserve = (
+  id: string, reserveId: string, reason: string, actor: AuthUser,
+  fields: { expectedLockRevision?: number | undefined; overrideReason?: string | undefined }
+) =>
   db.transaction((tx) => {
+    const blocked = checkLootWrite(tx, id, actor, fields);
+    if (blocked) return blocked;
     const row = tx.select().from(hardReserves).where(and(
       eq(hardReserves.sessionId, id), eq(hardReserves.id, reserveId)
     )).get();
@@ -66,5 +75,6 @@ export const removeHardReserve = (id: string, reserveId: string, reason: string,
       id: randomUUID(), sessionId: id, actorId: actor.id, actorUsername: actor.username,
       action: "REMOVED", reason, reserveJson: JSON.stringify(reserve), timestamp: Math.floor(Date.now() / 1000)
     }).run();
+    publishIfLocked(tx, id, actor, fields.overrideReason ?? reason);
     return { ok: true as const };
   });

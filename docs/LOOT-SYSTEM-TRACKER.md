@@ -1,10 +1,10 @@
 # Tiered Soft Reserve: Design and Progress Tracker
 
 - Document ID: LOOT-PLAN
-- Stage: OFFICER_DRAFT_UI
+- Stage: LOCKED_LOOT_SNAPSHOTS
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED to begin development; current checkpoint is the officer-only draft-session website.
+- Implementation authorization: GRANTED; current checkpoint is C-02B locked loot snapshots.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -92,7 +92,7 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | D-02 | OPEN | Overall cap and technical limits beyond the current draft constraints? | Approved default: three configurable tiers with 1/2/2 picks. The API currently bounds drafts to 1-10 tiers and 1-20 picks each. |
 | D-03 | OPEN | Are picks equal within a tier? | Approved: a character cannot select the same item in more than one tier. Equal priority within a tier remains a recommendation. |
 | D-04 | OPEN | Per raid/date, reset, or season? Deadline and carry-forward? | Per scheduled raid session; explicitly copy prior choices into a new draft rather than silently carrying active claims. |
-| D-05 | OPEN | Who locks/unlocks? What about mid-raid edits and stale imports? | Officer lock creates a revision; revisions require explicit re-import. No website change silently mutates an active roll. |
+| D-05 | OPEN | How should updated snapshots reach and affect an active in-game contest? | Officers/admins lock; officers may override locked choices with a reason, producing a new snapshot. Linked raid-plan changes automatically update locked snapshots; stale removed-character soft picks are excluded. In-game import/reconciliation remains undecided. |
 | D-06 | OPEN | Replacement picks and repeat-copy eligibility? | Approved core: consume only the winning item reservation after confirmed delivery; leave other picks unchanged. |
 | D-07 | OPEN | Presence, disconnects, passes, timeout, bench, and absent hard-reserve holders? | Present raid characters compete; bench history is separate. All pass/time out advances tiers. Require officer resolution of an absent hard reserve. |
 | D-08 | OPEN | Guest matching and participation edge cases? | Any signed-in account may enter soft-reserve picks for any number of characters on the live linked raid plan, including bench. No account-to-character ownership is required. Only the pick's author or an officer can change or remove it. Hard-reserve guests use first and last character name. |
@@ -115,6 +115,10 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-05 | 2026-12-06 | D-01, D-04, D-08, D-14 | Officers may hard-reserve an item for a synced character or a manually entered guest (first and last character name), by item ID, per raid. The user clarified that only one person may hold a hard reserve for an item at a time, replacing the earlier multiple-recipient idea. |
 | L-06 | 2026-12-06 | D-03, D-08, visibility | Any signed-in account may choose items for any number of characters on the live linked raid plan, including bench; each pick can be changed or removed by its creator or officers. Signed-in members can see picks. The same item cannot be selected in multiple tiers for one character. |
 | L-07 | 2026-12-06 | C-01C acceptance | User reported "test appeared to work"; individual checklist results and game acceptance were not separately confirmed. |
+| L-08 | 2026-12-06 | C-02A acceptance | User reported "It works." Specific checklist steps and game acceptance were not separately confirmed. |
+| L-09 | 2026-12-06 | D-05, visibility | Officers/admins lock; officer overrides require a reason and create updated snapshots. Changes to a linked raid plan automatically update locked snapshots; picks for characters no longer on the plan are excluded. Signed-in members can see locked hard reserves. Roster removal automatically excludes affected soft picks with an officer reason; guest hard reserves remain. |
+| L-10 | 2026-12-06 | Raid/loot deletion | Raid plans and dated loot raids are separate; each dated loot raid links to one plan. When deleting a plan with linked loot raids, the officer chooses once to move all to another plan or archive all; cancel leaves everything unchanged. Loot raids can be archived independently without changing the plan. Archiving retains history. |
+| L-11 | 2026-12-06 | C-02B acceptance | User reported "that all looks like it works" and requested a combined end-to-end test after further work. Individual checklist steps and game acceptance were not separately confirmed. |
 
 ## Boundaries and implementation implications
 
@@ -189,7 +193,7 @@ along with the other core decisions and feasibility findings.
 | C-01B | DONE | Officer-only draft-session website. | Automated web/API tests, workspace typecheck, web build, isolated browser checks, and refreshed server ZIP; maintainer acceptance remains pending. |
 | C-01C | DONE | Officer-managed per-raid hard reserves. | API regression, migration/backup/restore/wipe tests, workspace typecheck, affected builds, isolated browser checks and refreshed candidate ZIP passed. Maintainer acceptance remains pending. |
 | C-02A | DONE | Live raid-plan link and member soft-reserve picks. | Permission/concurrency and lineup-change tests, isolated browser checks, builds and candidate ZIP. Maintainer acceptance remains pending; no character ownership or in-game enforcement. |
-| C-02B | BLOCKED | Officer locking and snapshot workflow. | Approved locking policies and feasibility findings; stale snapshot, permission and concurrency tests. |
+| C-02B | DONE | Officer locking, automatically refreshed snapshots, and safe raid/loot deletion. | Automated checks and isolated browser checks passed; user reported it looks like it works. Detailed checklist and combined end-to-end acceptance remain pending. In-game imports remain a later checkpoint. |
 | C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
 
 ### C-01: draft-session contract and limitations
@@ -294,8 +298,9 @@ its own disposable configuration, database, backup location and test accounts.
   retry because server epoch timestamps must increase. Pick changes are recorded atomically.
 - If a character leaves the live lineup or roster, the pick remains visible and is marked
   ineligible; no new or edited picks are accepted for that character. An author or officer
-  may remove it. If a plan is deleted or ceases to be a raid plan, adding/editing stops and
-  the page reports it unavailable. Relinking or changing tiers requires removing existing
+  may remove it. If a plan ceases to be a raid plan, adding/editing stops and
+  the page reports it unavailable. C-02B changes deletion as described below.
+  Relinking or changing tiers requires removing existing
   picks first, avoiding silent changes to their meaning. These picks are not yet sent to WoW.
 - Automated checks covered API authorization, author/officer access, capacity, duplicates,
   concurrency, audit rollback, lineup changes, restart, backup/restore and wipe. Workspace
@@ -303,7 +308,8 @@ its own disposable configuration, database, backup location and test accounts.
   Temporary test services stopped and disposable test data was removed. The web build warned
   that a minified JavaScript chunk exceeds 500 kB; it completed successfully.
 
-Maintainer acceptance is pending. Use
+The user reported that this checkpoint works; detailed checklist results were not provided.
+Use
 `release/FlockSync_Remote_Server_Deploy.zip` only with a disposable test database,
 configuration, backup location, and test accounts; no production or SavedVariables.
 
@@ -321,4 +327,48 @@ configuration, backup location, and test accounts; no production or SavedVariabl
    With picks present, attempts to change tiers or relink the plan should be rejected.
 5. Stop the disposable services and remove only the explicitly created test directory/data.
    Report the browser, results, errors and any unexpected behavior. Game checks are deferred:
-   no locking, bridge sync or in-game roll enforcement exists yet; these block distribution.
+   at C-02A, locking, bridge sync and in-game roll enforcement were not implemented.
+
+### C-02B: locked snapshots and pending maintainer acceptance
+
+- Officers can lock, reopen or archive a dated loot raid with a reason. Locking requires a
+  valid linked raid plan and produces a revisioned snapshot. Members can see locked hard
+  reserves but cannot modify locked picks; officers can override them with a reason.
+- Plan changes, character purges and relevant roster identity syncs refresh affected locked
+  snapshots transactionally. Picks for characters no longer on the plan or roster remain
+  visible as excluded; guest hard reserves remain. Changes to a plan containing locked loot
+  require a reason and a current linked-raid list. Converting that plan away from `RAID` is
+  blocked until locked loot is reopened or moved.
+- Deleting a plan with linked loot raids requires choosing to move all to another `RAID`
+  plan or archive all. A changed linked-raid list rejects stale confirmation. Cancel does
+  nothing. Archiving hides the loot raid from normal lists but retains its history; a loot
+  raid can also be archived independently. Lock history is accessible to officers through
+  the API, not yet through a dedicated website history screen.
+- Automated API production checks cover authorization, stale revisions, snapshot refresh,
+  guest reserves, rollback, migration, backup/restore and wipe. Isolated browser checks
+  covered officer lock, member visibility, cancel and move; temporary services were stopped
+  and disposable data removed. Workspace typecheck, API/web builds and web tests passed.
+  The web build still reports a chunk exceeding 500 kB. The user reported it looks like it
+  works; individual checklist results and combined end-to-end acceptance remain pending.
+
+Maintainer test, possible now (not production):
+
+1. Extract the refreshed `release/FlockSync_Remote_Server_Deploy.zip` into a separate test
+   directory. Follow [DEPLOYMENT.md](../DEPLOYMENT.md) using disposable configuration,
+   database, backup storage and officer/member accounts; never use production data.
+2. Create two raid plans and link a loot raid with a lineup/bench test character, a soft
+   pick and a guest hard reserve. As officer, lock it with a reason. Confirm the member
+   sees the guest reserve and cannot change the locked pick.
+3. As officer, override a locked pick with a reason; confirm the snapshot revision increases.
+   Remove the picked character from the linked plan with a reason and refresh: the pick
+   should be marked excluded and the guest reserve retained.
+4. With two loot raids linked to the plan, initiate deletion and cancel: both raids and the
+   plan must remain. Retry, choose the second plan and move all: the old plan disappears
+   and both loot raids point to the second plan. In a separate disposable setup repeat with
+   archive all and confirm the raids disappear from normal lists while history remains.
+5. Reopen one locked raid and confirm members can edit their own picks again. Archive a
+   loot raid independently and confirm its raid plan remains. Report the browser, results,
+   any errors and unexpected behavior.
+6. Stop the disposable services and remove only the test directory/data you created. Game
+   testing is deferred: no desktop bridge, addon import, roll or award enforcement exists
+   yet. These remain release/distribution blockers; do not test against SavedVariables.

@@ -12,8 +12,10 @@ export const createHardReserve = async (token: string, sessionId: string, input:
     method: 'POST', body: JSON.stringify(HardReserveCreateSchema.parse(input))
   }, token));
 
-export const removeHardReserve = async (token: string, sessionId: string, id: string, reason: string): Promise<void> => {
+export const removeHardReserve = async (token: string, sessionId: string, id: string, reason: string, lockRevision?: number): Promise<void> => {
   await request(`${path(sessionId)}/${encodeURIComponent(id)}`, {
-    method: 'DELETE', body: JSON.stringify({ reason })
+    method: 'DELETE', body: JSON.stringify({
+      reason, ...(lockRevision === undefined ? {} : { expectedLockRevision: lockRevision, overrideReason: reason })
+    })
   }, token);
 };

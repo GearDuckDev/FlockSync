@@ -14,11 +14,14 @@ export const createLootDraft = async (token: string, input: LootSessionDraftInpu
   }, token));
 
 export const updateLootDraft = async (
-  token: string, session: LootSessionDraft, input: LootSessionDraftInput, reason: string
+  token: string, session: LootSessionDraft, input: LootSessionDraftInput, reason: string, lockRevision?: number
 ): Promise<LootSessionDraft> => LootSessionDraftSchema.parse(await request(
   `/api/loot/sessions/${encodeURIComponent(session.id)}`,
   {
     method: 'PUT',
-    body: JSON.stringify(LootSessionDraftUpdateSchema.parse({ ...input, expectedRevision: session.revision, reason }))
+    body: JSON.stringify(LootSessionDraftUpdateSchema.parse({
+      ...input, expectedRevision: session.revision, reason,
+      ...(lockRevision === undefined ? {} : { expectedLockRevision: lockRevision, overrideReason: reason })
+    }))
   }, token
 ));

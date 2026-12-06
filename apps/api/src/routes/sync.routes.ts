@@ -4,11 +4,12 @@ import {
   GuildStateSchema,
   RosterQuerySchema,
   RosterStatusUpdateSchema,
+  RosterPurgeSchema,
   ServerReturnPayloadSchema
 } from "@flocksync/shared-types";
 import { listRoster, setCharacterActive } from "../services/roster.service.js";
 import { processOfficerSync } from "../services/sync.service.js";
-import { purgeCharacter } from "../services/purge.service.js";
+import { getPurgeLootLinks, purgeCharacter } from "../services/purge.service.js";
 import { releaseCatalog } from "../services/releases.service.js";
 import { db } from "../db/index.js";
 import { guildIdentity } from "../db/schema.js";
@@ -45,7 +46,7 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
 
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
-      result = await processOfficerSync(data, request.user.id);
+      result = await processOfficerSync(data, request.user);
     } catch (error) {
       if (!(error instanceof KillSyncConflict)) throw error;
       request.log.warn({ by: request.user.id, error: error.message }, "Kill-list upload conflict");
@@ -75,12 +76,20 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     return listRoster(query.data.includeInactive === "true");
   });
 
+  app.get<{ Params: { guid: string } }>("/roster/:guid/loot-links", {
+    preHandler: [app.authenticate, app.requireOfficer]
+  }, async (request, reply) => {
+    const links = getPurgeLootLinks(request.params.guid);
+    return links ?? reply.code(404).send({ error: "Character not found" });
+  });
+
   app.delete<{ Params: { guid: string } }>("/roster/:guid", {
     preHandler: [app.authenticate, app.requireOfficer]
   }, async (request, reply) => {
-    if (!purgeCharacter(request.params.guid)) {
-      return reply.code(404).send({ error: "Character not found" });
-    }
+    const body = RosterPurgeSchema.optional().safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "Invalid character removal request" });
+    const result = purgeCharacter(request.params.guid, body.data?.lootOverrideReason, body.data?.expectedLootLinks, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
     return reply.code(204).send();
   });
 

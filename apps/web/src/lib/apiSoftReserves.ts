@@ -13,9 +13,12 @@ export const fetchSoftReserveSessions = async (token: string, offset: number): P
 export const fetchSoftReserveSession = async (token: string, id: string): Promise<SoftReserveSession> =>
   SoftReserveSessionSchema.parse(await request(sessionPath(id), {}, token));
 
-export const linkLootRaidPlan = async (token: string, id: string, raidTeamId: string, expectedRevision: number | null): Promise<void> => {
+export const linkLootRaidPlan = async (
+  token: string, id: string, raidTeamId: string, expectedRevision: number | null,
+  override?: { expectedLockRevision: number; overrideReason: string }
+): Promise<void> => {
   await request(`/api/loot/sessions/${encodeURIComponent(id)}/raid-plan`, {
-    method: 'PUT', body: JSON.stringify({ raidTeamId, expectedRevision })
+    method: 'PUT', body: JSON.stringify({ raidTeamId, expectedRevision, ...override })
   }, token);
 };
 
@@ -29,8 +32,10 @@ export const updateSoftReserve = async (token: string, id: string, pickId: strin
     method: 'PUT', body: JSON.stringify(SoftReserveUpdateSchema.parse(input))
   }, token));
 
-export const removeSoftReserve = async (token: string, id: string, pick: SoftReserve): Promise<void> => {
+export const removeSoftReserve = async (
+  token: string, id: string, pick: SoftReserve, override?: { expectedLockRevision: number; overrideReason: string }
+): Promise<void> => {
   await request(`${sessionPath(id)}/${encodeURIComponent(pick.id)}`, {
-    method: 'DELETE', body: JSON.stringify({ expectedRevision: pick.revision })
+    method: 'DELETE', body: JSON.stringify({ expectedRevision: pick.revision, ...override })
   }, token);
 };

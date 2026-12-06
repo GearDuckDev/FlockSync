@@ -78,6 +78,9 @@ export {
   SoftReserveSessionSchema, SoftReserveParamsSchema
 } from "./softReserves.js";
 export type { SoftReserve, SoftReserveCreate, SoftReserveUpdate, SoftReserveSession } from "./softReserves.js";
+export { LootSnapshotSchema, LootLockStateSchema, LootLockActionSchema, LootLockHistorySchema } from "./lootSnapshots.js";
+export { LockedOverrideFields } from "./lockedOverride.js";
+export type { LootSnapshot, LootLockState } from "./lootSnapshots.js";
 
 export { OfficerTaskInputSchema, OfficerTaskSchema, TaskStatusEnum } from "./tasks.js";
 export type { OfficerTask, OfficerTaskInput, TaskStatus } from "./tasks.js";
@@ -92,7 +95,11 @@ export {
   RaidSizeEnum,
   RaidSlotAssignmentSchema,
   RaidTeamInputSchema,
+  RaidTeamUpdateSchema,
   RaidTeamSchema,
+  RaidLootLinkSchema,
+  RaidDeleteDecisionSchema,
+  RosterPurgeSchema,
   TeamTypeEnum
 } from "./raids.js";
 export type {
@@ -100,7 +107,9 @@ export type {
   RaidSize,
   RaidSlotAssignment,
   RaidTeam,
-  RaidTeamInput
+  RaidTeamInput,
+  RaidLootLink,
+  RaidDeleteDecision
 } from "./raids.js";
 
 export { RosterQuerySchema, RosterStatusUpdateSchema } from "./roster.js";

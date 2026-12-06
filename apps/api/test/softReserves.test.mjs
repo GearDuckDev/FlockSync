@@ -137,7 +137,11 @@ test("live raid soft reserves enforce membership, tiers, author permissions and 
   assert.equal((await call("PUT", `/api/raids/${team.body.id}`, token, { ...teamInput, teamType: "PVP" })).status, 200);
   assert.equal(SoftReserveSessionSchema.parse((await call("GET", base, alice)).body).raidTeam, null);
   assert.equal((await call("POST", base, alice, pick)).status, 409);
-  assert.equal((await call("DELETE", `/api/raids/${team.body.id}`, token)).status, 204);
-  assert.equal(SoftReserveSessionSchema.parse((await call("GET", base, alice)).body).raidTeam, null);
+  assert.equal((await call("DELETE", `/api/raids/${team.body.id}`, token)).status, 409);
+  const links = await call("GET", `/api/raids/${team.body.id}/loot-links`, token);
+  assert.equal((await call("DELETE", `/api/raids/${team.body.id}`, token, {
+    links: links.body, action: "ARCHIVE", reason: "Retire this plan"
+  })).status, 204);
+  assert.equal((await call("GET", base, alice)).status, 404);
   assert.equal((await call("GET", `/api/soft-reserves/sessions/${randomUUID()}`, alice)).status, 404);
 });

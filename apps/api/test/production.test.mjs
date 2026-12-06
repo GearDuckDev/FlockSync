@@ -33,7 +33,7 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
       }
       migrateDatabase(db);
       migrateDatabase(db);
-      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 11);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 12);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_sessions").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 0);
       assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
@@ -79,7 +79,7 @@ test("upgrading a prior loot-branch database preserves drafts and adopts main mi
       .run("audit", "kept", 1, "officer", "Officer", "CREATED", "Draft created", null, "{}", 100);
     migrateDatabase(db);
     migrateDatabase(db);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 12);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 13);
     assert.equal(db.prepare("SELECT name FROM loot_sessions WHERE id = ?").get("kept").name, "Raid");
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 1);
     assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));
@@ -116,6 +116,34 @@ test("upgrading a hard-reserve database preserves existing sessions and claims",
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_hard_reserves").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_hard_reserve_audit").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_soft_reserves").get().n, 0);
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+  } finally {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("upgrading soft-reserve data adds lock tables without losing picks", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "flocksync-lock-migrations-"));
+  const db = new Database(":memory:");
+  try {
+    const source = new URL("../drizzle/", import.meta.url);
+    const journal = JSON.parse(await readFile(new URL("meta/_journal.json", source), "utf8"));
+    journal.entries = journal.entries.slice(0, 11);
+    await mkdir(join(directory, "meta"));
+    await writeFile(join(directory, "meta", "_journal.json"), JSON.stringify(journal));
+    for (const entry of journal.entries) {
+      await copyFile(new URL(`${entry.tag}.sql`, source), join(directory, `${entry.tag}.sql`));
+    }
+    db.pragma("foreign_keys = ON");
+    migrate(drizzle(db), { migrationsFolder: directory });
+    db.prepare("INSERT INTO loot_sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run("kept", "Raid", "Instance", 1800000000, '[{"name":"First","picks":1}]', "DRAFT", 1, "officer", 100, 100);
+    db.prepare("INSERT INTO loot_soft_reserves VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run("pick", "kept", "character", "First", 123, "member", "Member", 100, 100, 1);
+    migrateDatabase(db);
+    assert.equal(db.prepare("SELECT item_id FROM loot_soft_reserves").get().item_id, 123);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM loot_lock_states").get().n, 0);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
   } finally {
     db.close();

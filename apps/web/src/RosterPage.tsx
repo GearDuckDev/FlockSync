@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Character } from '@flocksync/shared-types';
-import { purgeCharacter as apiPurge, removeAlias, saveAlias as apiSaveAlias, setCharacterStatus } from './lib/api';
+import { ApiError, fetchPurgeLootLinks, purgeCharacter as apiPurge, removeAlias, saveAlias as apiSaveAlias, setCharacterStatus } from './lib/api';
 import { computeStats, groupRoster } from './lib/roster';
 import { useAuth } from './AuthContext';
 import type { DashboardData } from './hooks/useDashboardData';
@@ -56,7 +56,15 @@ export const RosterPage = ({ data, canManage, onCreateTask }: Props): React.JSX.
     const ok = window.confirm(`Permanently delete ${c.name} and all related records (loot, attendance, tasks, raid slots)? This cannot be undone.`);
     if (!ok) return;
     try {
-      await apiPurge(token, c.guid);
+      try { await apiPurge(token, c.guid); }
+      catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 409 || !err.message.startsWith('A reason is required')) throw err;
+        const links = await fetchPurgeLootLinks(token, c.guid);
+        const reason = window.prompt(`This character is on plans with ${links.length} linked loot raid(s). Enter a reason for removing them:`);
+        if (reason === null) return;
+        if (reason.trim().length < 3) throw new Error('Enter a reason of at least 3 characters.');
+        await apiPurge(token, c.guid, reason.trim(), links);
+      }
       setSelectedGuid(null);
       await data.reload();
     } catch (err) {

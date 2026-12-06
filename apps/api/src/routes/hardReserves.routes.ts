@@ -35,7 +35,7 @@ export const hardReservesRoutes: FastifyPluginAsync = async (app) => {
     const params = HardReserveParamsSchema.safeParse(request.params);
     const body = HardReserveRemoveSchema.safeParse(request.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "Invalid hard reserve removal" });
-    const result = removeHardReserve(params.data.id, params.data.reserveId, body.data.reason, request.user);
+    const result = removeHardReserve(params.data.id, params.data.reserveId, body.data.reason, request.user, body.data);
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
     request.log.info({ event: "hard_reserve_removed", sessionId: params.data.id, by: request.user.id });
     return reply.code(204).send();

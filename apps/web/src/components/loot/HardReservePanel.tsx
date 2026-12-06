@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { HardReserveCreateSchema, type Character, type HardReserve } from '@flocksync/shared-types';
+import { HardReserveCreateSchema, type Character, type HardReserve, type LootLockState } from '@flocksync/shared-types';
 import { fetchRoster } from '../../lib/api';
 import { createHardReserve, fetchHardReserves, removeHardReserve } from '../../lib/apiHardReserves';
 import { cachedName, resolveNames } from '../../lib/wowheadNames';
@@ -8,8 +8,8 @@ import { WowheadLink } from '../WowheadLink';
 const field = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm disabled:opacity-50';
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
 
-export const HardReservePanel = ({ token, sessionId, onDirty }: {
-  token: string; sessionId: string; onDirty: (dirty: boolean) => void;
+export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }: {
+  token: string; sessionId: string; onDirty: (dirty: boolean) => void; lock: LootLockState; onChanged: () => void;
 }): React.JSX.Element => {
   const [rows, setRows] = useState<HardReserve[]>([]);
   const [roster, setRoster] = useState<Character[]>([]);
@@ -44,11 +44,13 @@ export const HardReservePanel = ({ token, sessionId, onDirty }: {
     try {
       const input = HardReserveCreateSchema.parse({
         itemId: Number(item), recipient: kind === 'ROSTER'
-          ? { kind, characterGuid: recipient } : { kind, name: recipient }, reason
+          ? { kind, characterGuid: recipient } : { kind, name: recipient }, reason,
+        ...(lock.status === 'LOCKED' ? { expectedLockRevision: lock.revision, overrideReason: reason } : {})
       });
       await createHardReserve(token, sessionId, input);
       setItem(''); setRecipient(''); setReason('');
       await load();
+      onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not create hard reserve.'); }
     finally { setBusy(false); }
   };
@@ -57,9 +59,10 @@ export const HardReservePanel = ({ token, sessionId, onDirty }: {
     if (!window.confirm(`Remove the hard reserve for item #${row.itemId}?`)) return;
     setError(null); setBusy(true);
     try {
-      await removeHardReserve(token, sessionId, row.id, reason.trim());
+      await removeHardReserve(token, sessionId, row.id, reason.trim(), lock.status === 'LOCKED' ? lock.revision : undefined);
       setReason('');
       await load();
+      onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not remove hard reserve.'); }
     finally { setBusy(false); }
   };

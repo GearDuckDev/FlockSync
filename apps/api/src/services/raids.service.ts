@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { RaidTeamSchema } from "@flocksync/shared-types";
-import type { RaidTeam, RaidTeamInput } from "@flocksync/shared-types";
+import type { AuthUser, RaidDeleteDecision, RaidLootLink, RaidTeam, RaidTeamInput } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
 import { raidTeams } from "../db/schema.js";
+import { lockRow, publishIfLocked } from "./lootLocks.service.js";
+import { deleteLinkedRaid, linkedLoot } from "./raidLootLinks.service.js";
 
 type RaidRow = typeof raidTeams.$inferSelect;
 
@@ -50,12 +52,31 @@ export const createRaidTeam = (input: RaidTeamInput): RaidTeam => {
   return toTeam(row);
 };
 
-export const updateRaidTeam = (id: string, input: RaidTeamInput): RaidTeam | undefined => {
-  const result = db.update(raidTeams).set(toValues(input)).where(eq(raidTeams.id, id)).run();
-  if (result.changes === 0) return undefined;
-  const row = db.select().from(raidTeams).where(eq(raidTeams.id, id)).get();
-  return row ? toTeam(row) : undefined;
-};
+export const getRaidLootLinks = (id: string) => db.transaction((tx) =>
+  tx.select({ id: raidTeams.id }).from(raidTeams).where(eq(raidTeams.id, id)).get()
+    ? linkedLoot(tx, id) : undefined);
 
-export const deleteRaidTeam = (id: string): boolean =>
-  db.delete(raidTeams).where(eq(raidTeams.id, id)).run().changes > 0;
+export const updateRaidTeam = (id: string, input: RaidTeamInput, reason: string | undefined, expected: RaidLootLink[] | undefined, actor: AuthUser) =>
+  db.transaction((tx) => {
+    const row = tx.select().from(raidTeams).where(eq(raidTeams.id, id)).get();
+    if (!row) return { ok: false as const, status: 404 as const, error: "Raid team not found" };
+    const links = linkedLoot(tx, id);
+    const locked = links.filter((link) => lockRow(tx, link.sessionId)?.status === "LOCKED");
+    if (locked.length && input.teamType !== "RAID") {
+      return { ok: false as const, status: 409 as const, error: "Reopen or move locked loot raids before changing the plan type." };
+    }
+    if (locked.length && !reason) {
+      return { ok: false as const, status: 409 as const, error: "A reason is required to update a plan with locked loot raids." };
+    }
+    if ((locked.length || expected) && JSON.stringify(links) !== JSON.stringify(
+      expected ? [...expected].sort((a, b) => a.sessionId.localeCompare(b.sessionId)) : undefined
+    )) return { ok: false as const, status: 409 as const, error: "Linked loot raids changed. Reload before saving." };
+    tx.update(raidTeams).set(toValues(input)).where(eq(raidTeams.id, id)).run();
+    for (const link of locked) publishIfLocked(tx, link.sessionId, actor, reason ?? "");
+    const updated = tx.select().from(raidTeams).where(eq(raidTeams.id, id)).get();
+    if (!updated) throw new Error("Updated raid plan not found");
+    return { ok: true as const, team: toTeam(updated) };
+  });
+
+export const deleteRaidTeam = (id: string, decision: RaidDeleteDecision | undefined, actor: AuthUser) =>
+  db.transaction((tx) => deleteLinkedRaid(tx, id, decision, actor));

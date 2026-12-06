@@ -24,7 +24,7 @@ export const softReservesRoutes: FastifyPluginAsync = async (app) => {
     const params = LootSessionIdParamsSchema.safeParse(request.params);
     const body = RaidPlanLinkInputSchema.safeParse(request.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "Invalid raid plan link" });
-    const result = linkRaidPlan(params.data.id, body.data.raidTeamId, body.data.expectedRevision);
+    const result = linkRaidPlan(params.data.id, body.data.raidTeamId, body.data.expectedRevision, request.user, body.data);
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
     request.log.info({ event: "loot_raid_plan_linked", sessionId: params.data.id, by: request.user.id });
     return reply.code(204).send();
@@ -51,7 +51,7 @@ export const softReservesRoutes: FastifyPluginAsync = async (app) => {
     const params = SoftReserveParamsSchema.safeParse(request.params);
     const body = SoftReserveRemoveSchema.safeParse(request.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "Invalid soft reserve removal" });
-    const result = removeSoftReserve(params.data.id, params.data.pickId, body.data.expectedRevision, request.user);
+    const result = removeSoftReserve(params.data.id, params.data.pickId, body.data.expectedRevision, request.user, body.data);
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
     request.log.info({ event: "soft_reserve_removed", sessionId: params.data.id, by: request.user.id });
     return reply.code(204).send();

@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { LootSessionDraftSchema } from "./lootSessions.js";
 import { RaidTeamSchema } from "./raids.js";
+import { LockedOverrideFields } from "./lockedOverride.js";
 
 export const RaidPlanLinkInputSchema = z.object({
   raidTeamId: z.string().trim().min(1).max(80),
-  expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable()
+  expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
+  ...LockedOverrideFields
 }).strict();
 export const SoftReserveCreateSchema = z.object({
   characterGuid: z.string().trim().min(1).max(80),
   tierName: z.string().trim().min(1).max(40),
-  itemId: z.number().int().positive().max(2147483647)
+  itemId: z.number().int().positive().max(2147483647),
+  ...LockedOverrideFields
 }).strict();
 export type SoftReserveCreate = z.infer<typeof SoftReserveCreateSchema>;
 export const SoftReserveUpdateSchema = SoftReserveCreateSchema.omit({ characterGuid: true }).extend({
@@ -17,7 +20,8 @@ export const SoftReserveUpdateSchema = SoftReserveCreateSchema.omit({ characterG
 }).strict();
 export type SoftReserveUpdate = z.infer<typeof SoftReserveUpdateSchema>;
 export const SoftReserveRemoveSchema = z.object({
-  expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+  expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  ...LockedOverrideFields
 }).strict();
 export const SoftReserveSchema = z.object({
   id: z.string().uuid(),

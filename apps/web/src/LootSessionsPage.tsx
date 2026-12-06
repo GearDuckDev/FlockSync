@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LootSessionDraft, LootSessionDraftInput } from '@flocksync/shared-types';
+import type { LootLockState, LootSessionDraft, LootSessionDraftInput } from '@flocksync/shared-types';
 import { useAuth } from './AuthContext';
 import { LootDraftForm } from './components/loot/LootDraftForm';
 import { HardReservePanel } from './components/loot/HardReservePanel';
 import { RaidPlanLink } from './components/loot/RaidPlanLink';
 import { createLootDraft, fetchLootDrafts, updateLootDraft } from './lib/apiLootSessions';
+import { changeLootLock, fetchLootLock } from './lib/apiLootLocks';
 
 const pageSize = 20;
 
@@ -20,6 +21,8 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lock, setLock] = useState<LootLockState | null>(null);
+  const [lockKey, setLockKey] = useState(0);
   const generation = useRef(0);
   const busy = useRef(false);
   const draftDirty = useRef(false);
@@ -60,9 +63,18 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
     void load(offset);
     return () => { generation.current++; };
   }, [load, offset]);
+  useEffect(() => {
+    if (!token || !selected) { setLock(null); return; }
+    let active = true;
+    void fetchLootLock(token, selected.id).then((value) => { if (active) setLock(value); })
+      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Could not load loot lock.'); });
+    return () => { active = false; };
+  }, [token, selected?.id, lockKey]);
+  const refreshLock = (): void => setLockKey((n) => n + 1);
 
   const choose = (session: LootSessionDraft | null): void => {
     if (dirty && !window.confirm('Discard unsaved loot draft or hard reserve changes?')) return;
+    setLock(null);
     setSelected(session);
     setFormKey((key) => key + 1);
     setReserveKey((key) => key + 1);
@@ -74,6 +86,7 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
 
   const save = async (input: LootSessionDraftInput, reason: string): Promise<void> => {
     if (!token) throw new Error('Sign in again before saving this loot draft.');
+    if (selected && !lock) throw new Error('Wait for the loot lock to load.');
     if (busy.current) throw new Error('A save is already in progress.');
     busy.current = true;
     generation.current++;
@@ -83,24 +96,43 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
     setNotice(null);
     try {
       const result = selected
-        ? await updateLootDraft(token, selected, input, reason)
+        ? await updateLootDraft(token, selected, input, reason, lock?.status === 'LOCKED' ? lock.revision : undefined)
         : await createLootDraft(token, input);
       setSelected(result);
       setFormKey((key) => key + 1);
       setFormDirty(false);
-      setNotice('Draft saved. Members cannot reserve items yet.');
+      setNotice('Loot raid saved.');
+      refreshLock();
     } finally {
       busy.current = false;
       setSaving(false);
     }
     await load(offset);
   };
+  const transition = async (action: 'lock' | 'reopen' | 'archive'): Promise<void> => {
+    if (!token || !selected || !lock) return;
+    if (dirty) { setError('Save or discard unsaved changes before changing the lock.'); return; }
+    const reason = window.prompt(`Reason to ${action} this loot raid (at least 3 characters):`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) { setError('Enter a reason of at least 3 characters.'); return; }
+    setSaving(true); setError(null);
+    try {
+      const state = await changeLootLock(token, selected.id, action, lock.revision, reason.trim());
+      setLock(state);
+      if (action === 'archive') {
+        setSelected(null); setFormKey((n) => n + 1); setFormDirty(false);
+        reserveDirty.current = false; planDirty.current = false;
+        await load(offset);
+      } else setNotice(`Loot raid ${action === 'lock' ? 'locked' : 'reopened'}.`);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not change loot lock.'); }
+    finally { setSaving(false); }
+  };
 
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Loot Drafts</h2>
-        <p className="text-sm text-slate-400">Officer-only planning. Drafts cannot be locked or used in game yet.</p>
+        <p className="text-sm text-slate-400">Officer planning. Locked snapshots are not yet synced or enforced in game.</p>
       </div>
       {error && <p role="alert" className="rounded bg-red-950 p-3 text-red-300">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-300">{notice}</p>}
@@ -127,9 +159,16 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
           </li>
         ))}
       </ul>
-      <LootDraftForm key={formKey} session={selected} saving={saving} onDirty={setFormDirty} onSave={save} />
-      {selected && token && <RaidPlanLink key={`plan-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setPlanDirty} />}
-      {selected && token && <HardReservePanel key={`hard-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setReserveDirty} />}
+      {selected && <div className="space-y-2">
+        <p>Loot status: {lock ? `${lock.status} · snapshot revision ${lock.revision}` : 'loading…'}</p>
+        <div className="flex gap-2">
+          <button type="button" disabled={!lock || saving} onClick={() => void transition(lock?.status === 'LOCKED' ? 'reopen' : 'lock')}> {lock?.status === 'LOCKED' ? 'Reopen' : 'Lock'} </button>
+          <button type="button" disabled={!lock || saving} onClick={() => void transition('archive')}>Archive loot raid</button>
+        </div>
+      </div>}
+      <LootDraftForm key={formKey} session={selected} saving={saving || Boolean(selected && !lock)} onDirty={setFormDirty} onSave={save} />
+      {selected && token && lock && <RaidPlanLink key={`plan-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setPlanDirty} lock={lock} onChanged={refreshLock} />}
+      {selected && token && lock && <HardReservePanel key={`hard-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setReserveDirty} lock={lock} onChanged={refreshLock} />}
     </section>
   );
 };

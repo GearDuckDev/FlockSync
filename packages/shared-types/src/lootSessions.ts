@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LockedOverrideFields } from "./lockedOverride.js";
 
 const EpochSchema = z.number().int().min(0).max(253402300799);
 
@@ -36,7 +37,8 @@ export type LootSessionDraftInput = z.infer<typeof LootSessionDraftInputSchema>;
 
 export const LootSessionDraftUpdateSchema = LootSessionDraftInputSchema.extend({
   expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-  reason: z.string().trim().min(3).max(500)
+  reason: z.string().trim().min(3).max(500),
+  ...LockedOverrideFields
 });
 export type LootSessionDraftUpdate = z.infer<typeof LootSessionDraftUpdateSchema>;
 
