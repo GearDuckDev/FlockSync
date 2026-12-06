@@ -1,10 +1,10 @@
 # Tiered Soft Reserve: Design and Progress Tracker
 
 - Document ID: LOOT-PLAN
-- Stage: FOUNDATION_VERIFIED
+- Stage: OFFICER_DRAFT_UI
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED to begin development; first checkpoint is officer-only draft-session foundations.
+- Implementation authorization: GRANTED to begin development; current checkpoint is the officer-only draft-session website.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -84,16 +84,16 @@ Snapshot invalid/missing: stop managed rolling with a visible explanation; never
 
 ## Decision register
 
-Gameplay decisions remain OPEN. Draft-session foundations do not approve or enforce these policies.
+Some core choices are approved below; remaining details stay OPEN. Drafts do not enforce gameplay policy.
 
 | ID | Status | Decision needed | Recommended starting point and why |
 | --- | --- | --- | --- |
-| D-01 | OPEN | Hard reserve, ordered officer shortlist, or both? Who may approve? | Start with one visible hard-reserve recipient per item/session; simpler than overlapping priority lists. Officer approval and reason required. |
-| D-02 | OPEN | Tier/pick defaults, overall cap, and technical limits? | Example only: three tiers with 1/2/2 picks. Configurable per tier; publish limits before submissions. Choose bounds after client/payload review. |
+| D-01 | OPEN | Who may approve hard reserves and how are exceptions handled? | Approved core: hard reserve gives one named player priority without rolling. Approval authority and exceptions remain open. |
+| D-02 | OPEN | Overall cap and technical limits beyond the current draft constraints? | Approved default: three configurable tiers with 1/2/2 picks. The API currently bounds drafts to 1-10 tiers and 1-20 picks each. |
 | D-03 | OPEN | Are picks equal within a tier? Can one item occupy multiple tiers? | Equal within a tier; no repeated item across a character's tiers. Avoid a hidden second ranking. |
 | D-04 | OPEN | Per raid/date, reset, or season? Deadline and carry-forward? | Per scheduled raid session; explicitly copy prior choices into a new draft rather than silently carrying active claims. |
 | D-05 | OPEN | Who locks/unlocks? What about mid-raid edits and stale imports? | Officer lock creates a revision; revisions require explicit re-import. No website change silently mutates an active roll. |
-| D-06 | OPEN | Does a win consume one pick, all picks, or nothing? | Consume only the winning item selection after confirmed delivery; other choices retain their tier. Decide replacement picks and repeat-copy eligibility explicitly. |
+| D-06 | OPEN | Replacement picks and repeat-copy eligibility? | Approved core: consume only the winning item reservation after confirmed delivery; leave other picks unchanged. |
 | D-07 | OPEN | Presence, disconnects, passes, timeout, bench, and absent hard-reserve holders? | Present raid characters compete; bench history is separate. All pass/time out advances tiers. Require officer resolution of an absent hard reserve. |
 | D-08 | OPEN | Character ownership, member accounts, alts, guests, and signup limits? | Verify ownership before self-service; one participating character per player/session. Define officer-entered choices for members without website access and guests. |
 | D-09 | OPEN | Roll range/window, repeated rolls, ties, and identity matching? | Standard 1-100; first valid roll counts; reject wrong ranges, outsiders, and late rolls. Timed tied-player rerolls; choose timeout and tie-pass rules. |
@@ -111,6 +111,7 @@ Gameplay decisions remain OPEN. Draft-session foundations do not approve or enfo
 | L-01 | 2026-11-01 | Scope | User requested planning only, then a shared Markdown tracker. No gameplay policy approved and no implementation authorized. |
 | L-02 | 2026-11-04 | Scope / C-01 | User said "ok lets start development." Unavailable for follow-up choices; begin bounded officer-only drafts, without assuming approval of gameplay policy or member access. |
 | L-03 | 2026-12-06 | Integration | Merge current main into this branch; preserve C-01 drafts and migrate them after main's current migrations. Core gameplay decisions remain open. |
+| L-04 | 2026-12-06 | D-01, D-02, D-06 | User chose hard reserve for one named player, configurable default tiers of 1/2/2 picks, and consuming only the awarded item's reservation after confirmed delivery. Other details remain open. |
 
 ## Boundaries and implementation implications
 
@@ -174,16 +175,15 @@ Planned future checks only. No manual acceptance has passed; no production testi
 
 ## Next discussion
 
-Start with D-01: does officer priority guarantee an item, establish an ordered shortlist,
-or create another contested priority group? Then settle D-02/D-06 together: pick allowances
-and what winning consumes determine how the system feels over an entire raid.
-Before full reservations or live rolling, resolve the core decisions and feasibility findings.
+Before full reservations or live rolling, resolve the remaining details in D-01, D-02 and D-06,
+along with the other core decisions and feasibility findings.
 
 ## Commit checkpoints and acceptance gates
 
 | ID | Status | Scope / suggested commit message | Acceptance gate |
 | --- | --- | --- | --- |
 | C-01 | DONE | Officer-only draft-session API and storage. | Committed on the loot branch. Initial checkpoint passed API/packaging tests and typecheck; see integration evidence below. |
+| C-01B | DONE | Officer-only draft-session website. | Automated web/API tests, workspace typecheck, web build, isolated browser checks, and refreshed server ZIP; maintainer acceptance remains pending. |
 | C-02 | BLOCKED | Member ownership, reservations, officer claims, and lock/snapshot workflow. | Approved core policies and feasibility findings; permission/concurrency tests and website acceptance. |
 | C-03 | BLOCKED | Desktop/AppHelper transport and addon rolling. | Verified snapshot round-trip, Lua 5.1 regressions, controlled game acceptance, relevant refreshed artifacts. |
 
@@ -203,8 +203,8 @@ Before full reservations or live rolling, resolve the core decisions and feasibi
   Audit history records actor ID/name and before/after snapshots atomically with each change.
 - Actor provenance survives account deletion. Backups preserve sessions/history; guild wipe
   clears both after its safety backup. Additive migration preserves existing guild records.
-- No website UI, item selections/catalog, hard reserves, locking, bridge payloads, roll handling,
-  awards, points, or bad-luck automation yet. No runtime version bumps until commit preparation.
+- C-01 itself has no website UI, item selections/catalog, hard reserves, locking, bridge payloads,
+  roll handling, awards, points, or bad-luck automation. C-01B adds only the draft website.
 - Verified 2026-11-04 with `pnpm --filter @flocksync/api test:production`, `pnpm run typecheck`,
   `node --test deploy/test/packaging.test.mjs`, and the remote-server packager.
   No live deployment or game/browser acceptance performed. The source ZIP is a local development
@@ -213,3 +213,26 @@ Before full reservations or live rolling, resolve the core decisions and feasibi
   The merged tree passed 25 API production tests, 2 packaging regressions, workspace typecheck,
   and API/web/backup container builds. An upgrade test verifies previous loot-branch draft and
   audit rows survive; this is not evidence of live deployment or game acceptance.
+
+### C-01B manual acceptance (pending maintainer report)
+
+Automated browser checks on 2026-12-06 used an isolated disposable database: officer create/edit,
+1/2/2 defaults, tier add/remove, stale-save conflict with retained edits, navigation warning,
+and member denial passed. Temporary services stopped and test data removed. These checks do not
+replace maintainer acceptance.
+
+Use the refreshed `release/FlockSync_Remote_Server_Deploy.zip` only in an isolated test
+environment with its own disposable database and test accounts; do not use production data.
+
+1. Extract the candidate ZIP to a separate directory. Follow [DEPLOYMENT.md](../DEPLOYMENT.md)
+   for test-server prerequisites, using a disposable configuration and backup location.
+2. Sign in as an officer; open **Loot Drafts**. Confirm three initial tiers show 1/2/2 picks.
+3. Enter a raid name, instance and UTC time; adjust/add/remove tiers, then create the draft.
+   Refresh and edit it with a reason; the revision should increase.
+4. In a second officer session, update the same draft. Attempt to save the stale first session;
+   expect an error and retained unsaved edits. Refresh the list and explicitly reload the draft.
+5. Sign in as a member and confirm **Loot Drafts** is absent; the API also rejects member access.
+6. Stop the disposable services and remove only the explicitly created test directory/data.
+   Report unexpected UI behavior, errors, and browser/timezone used. No in-game testing applies yet.
+
+Manual acceptance is not yet passed. Reservations, addon sync and rolling are release blockers.

@@ -9,6 +9,7 @@ export type Tab =
   | 'goals'
   | 'attunements'
   | 'ledger'
+  | 'lootDrafts'
   | 'tasks'
   | 'admin'
   | 'kills'
@@ -30,6 +31,7 @@ export const TABS: TabItem[] = [
   { id: 'goals', label: 'Gear Goals' },
   { id: 'attunements', label: 'Attunements' },
   { id: 'ledger', label: 'Loot & Attendance' },
+  { id: 'lootDrafts', label: 'Loot Drafts', access: 'officer' },
   { id: 'tasks', label: 'Officer Tasks', access: 'officer' },
   { id: 'kills', label: 'Kill List' },
   { id: 'admin', label: 'Admin Settings', access: 'admin' },
