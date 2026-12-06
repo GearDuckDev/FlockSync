@@ -30,7 +30,8 @@
     "Menu",
     "SOUNDKIT",
     "RegisterStateDriver",
-    "CANCEL"
+    "CANCEL",
+    "RANDOM_ROLL_RESULT"
   ],
   "Lua.workspace.library": [
     "apps/addon/FlockSync",

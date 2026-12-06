@@ -55,9 +55,28 @@ function ns.BuildLootSnapshotsPanel(parent)
     panel.selection = ns.AddPanelText(panel, "GameFontNormalSmall", 410)
     panel.selection:SetPoint("TOPLEFT", 18, -40)
     panel.list = ns.CreateScrollList(panel, {
-        top = -78, bottom = 14, rowHeight = 58, rowCount = 5,
+        top = -78, bottom = 48, rowHeight = 50, rowCount = 5,
         createRow = createRow, bindRow = bindRow,
     })
+    panel.manage = ns.AddPanelButton(panel, "Manage rolls", 120, function()
+        panel.status:Hide()
+        panel.selection:Hide()
+        panel.list:Hide()
+        panel.manage:Hide()
+        if not panel.contests then
+            panel.contests = ns.BuildLootContestPanel(panel, function()
+                panel.contests:Hide()
+                panel.status:Show()
+                panel.selection:Show()
+                panel.list:Show()
+                panel.manage:Show()
+                panel.Refresh()
+            end)
+        end
+        panel.contests:Show()
+        panel.contests.Refresh()
+    end)
+    panel.manage:SetPoint("BOTTOMLEFT", 18, 12)
     function panel.Refresh()
         local current = ns.RefreshLootSnapshots()
         local selected, confirmed, active = ns.GetLootSelection()
@@ -67,10 +86,10 @@ function ns.BuildLootSnapshotsPanel(parent)
         panel.status:SetText(time .. current.message)
         panel.selection:SetText(active and "A roll is using its original snapshot."
             or selected and ("Selected: " .. selected.snapshot.session.name
-                .. (confirmed and " (confirmed)" or " (confirm again)")
-                .. ". Rolling is not available yet.")
-            or "No raid selected. Rolling is not available yet.")
+                .. (confirmed and " (confirmed)." or " (confirm again)."))
+            or "No raid selected.")
         panel.list.SetItems(current.raids)
+        if panel.contests and panel.contests:IsShown() then panel.contests.Refresh() end
     end
     panel:RegisterEvent("PLAYER_GUILD_UPDATE")
     panel:RegisterEvent("GUILD_ROSTER_UPDATE")

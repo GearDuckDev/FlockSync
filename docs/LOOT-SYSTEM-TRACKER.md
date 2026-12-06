@@ -1,10 +1,10 @@
 # Tiered Soft Reserve: Design and Progress Tracker
 
 - Document ID: LOOT-PLAN
-- Stage: LOCKED_LOOT_SNAPSHOTS
+- Stage: MANAGED_LOOT_TEST_CANDIDATE
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED; C-03C.2 offline award synchronization is ready for commit; C-03C.3 game integration is next.
+- Implementation authorization: GRANTED; C-03C.3 game integration is implemented as a test candidate, pending controlled game acceptance.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -201,9 +201,9 @@ along with the other core decisions and feasibility findings.
 | C-02B | DONE | Officer locking, automatically refreshed snapshots, and safe raid/loot deletion. | Automated checks and isolated browser checks passed; user reported it looks like it works. Detailed checklist and combined end-to-end acceptance remain pending. In-game imports remain a later checkpoint. |
 | C-03A | DONE | Transfer locked snapshots to the collector's helper file; no game consumption or rolling yet. | Committed as `0dea6f7`; automated transport, compatibility and isolation tests passed. Combined maintainer acceptance remains deferred. |
 | C-03B | DONE | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Committed as `27ba5a1`; Lua 5.1 regressions passed. Actual game acceptance and integration with rolling remain pending. |
-| C-03C.1 | READY | Implement and test the offline roll-rule engine, without enabling live awards. | Lua 5.1 fixtures for eligibility, tiers, hard reserves, valid rolls and ties; typecheck and isolated addon candidate. |
-| C-03C.2 | READY | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Shared validated contracts, atomic server conflict handling, compatible desktop bridge and automated end-to-end regressions; upload after logout, then load returned state at login. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
-| C-03C.3 | BLOCKED | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | C-03C.1/C-03C.2, verified WoW Forever event behavior, interrupted-roll handling, Lua 5.1 regressions and controlled game acceptance. |
+| C-03C.1 | DONE | Implement and test the offline roll-rule engine. | Committed in `1115dfd`; Lua 5.1 fixtures cover eligibility, tiers, hard reserves, valid rolls and ties. |
+| C-03C.2 | DONE | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Committed as `1115dfd`; automated checks passed. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
+| C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Lua 5.1 regressions and typecheck passed; actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
 
 ### C-01: draft-session contract and limitations
 
@@ -509,22 +509,57 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 #### Deferred combined acceptance checklist
 
-1. After C-03C.2 recovery and C-03C.3 are complete, choose the final test candidates and
+1. Use the C-03C.3 addon candidate, the C-03C.2 desktop/server candidates, and
    an isolated test server, test account, disposable client folder and Windows profile.
    Never use real SavedVariables or production configuration.
 2. On the test website create a raid, link its lineup, add multiple tiers and an officer
    hard reserve, then lock it. With the test client logged out, desktop-sync and log in;
    verify raid identity, sync time and explicit selection confirmation.
-3. In a controlled raid, test absent/offline participants, priority tiers, first valid
-   native rolls, ties and manual closure. Verify only eligible rolls count and that the
-   addon announces the intended winner; confirm manual delivery before consumption.
+3. In a controlled raid, use one designated officer controller. Open `/fs loot`, confirm
+   the raid and sync time, choose **Manage rolls**, enter a dropped item's numeric ID and
+   start. Test hard reserves, absent/offline participants, priority tiers, first valid
+   native `/roll 1-100`, wrong ranges, outsiders, ties and manual closure. Check the
+   displayed counted rolls, eligible-player and winner raid-chat messages and actual
+   client locale behavior. The loot master delivers manually; only after the recipient
+   has received the item should the officer press **Confirm received** and accept.
 4. Repeat an item and verify locally consumed reservations are excluded. Log out, sync,
    refresh the test website and log in on a second collector; confirm the correct
    reservation revision is marked consumed. Exercise duplicate retries and conflicting
    offline controllers; verify errors are visible and no awards are silently lost.
-5. Test reset/reconciliation only with disposable data: verify the desktop warning,
+5. Before delivery, test logout/reload and raid or officer-access loss. An interrupted
+   contest must stop and require **Cancel / review**; no winner is reconstructed.
+   If physical delivery happened before interruption, do not restart that reserve:
+   investigate and reconcile it with the officers through the test website and a fresh
+   locked snapshot first. The interrupted marker is saved only when WoW writes
+   SavedVariables; a client crash may lose it. Native system roll messages do not carry
+   a contest/window ID: a delayed previous-window roll arriving in a newly opened window
+   cannot always be distinguished from a new roll. Coordinate rerolls and review the
+   chat before confirming delivery.
+6. Test reset/reconciliation only with disposable data: verify the desktop warning,
    log in, inspect `/fs loot review`, and verify pre-reset awards cannot be retried.
    Exercise conflicting-controller hold/retry and confirm records are retained. Report
    exact actions, expected versus actual results and errors. Stop the test
    services and remove only the explicitly created test data/profile; do not touch live
    configuration. Game acceptance and release readiness remain pending that report.
+
+### C-03C.3: game-facing loot controller candidate
+
+- The selected locked raid is pinned for each contest. `/fs loot` now provides item-ID
+  start, manual roll-window closure, eligible/recorded roll display, winner suggestion,
+  explicit delivered-item confirmation, and confirmed cancellation/review. Only the
+  current controller immediately consumes a confirmed reservation. Website and other
+  collectors receive it only after logout, desktop sync and login.
+- Native system messages are parsed against the client's `RANDOM_ROLL_RESULT`, including
+  positional formats, and matched to a validated live roster. Unsupported formats,
+  ambiguous names, unreadable raid data, authorization loss and raid loss stop rather
+  than guess. The addon cannot prevent other players from typing `/roll`, distribute
+  items, detect all chat-send failures, or coordinate offline controllers automatically.
+- A saved interruption marker prevents automatic resumption after a normal reload/logout.
+  Cancellation does not record delivery or reconstruct a lost winner. A physical delivery
+  made before interruption needs human reconciliation before any further use of that
+  reserve; there is no automated correction in this checkpoint.
+- All 26 addon Lua 5.1 regression files and syntax checks, plus workspace typecheck,
+  passed with simulated events. These fixtures do not prove WoW Forever's actual
+  localized system messages, raid API behavior, chat delivery or loot permissions.
+  Controlled game acceptance, the checklist above and a final version bump are still
+  required before commit/release readiness. No deployment or publication is authorized.

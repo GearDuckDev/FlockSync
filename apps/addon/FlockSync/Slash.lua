@@ -11,7 +11,7 @@ local HELP = {
     { "/fs prof", "Professions & Gear Goals" },
     { "/fs craft", "Guild Crafter Search" },
     { "/fs raid | schedule", "Your raid schedule" },
-    { "/fs loot", "Review and select a locked loot raid (officers)" },
+    { "/fs loot", "Select a locked raid and manage loot rolls (officers)" },
     { "/fs loot review [page]", "Review local pending and pre-reset loot awards (officers)" },
     { "/fs loot hold | retry <award ID>", "Hold or retry a local loot award after officer review" },
     { "/fs kill | kill add [player name]", "View kill lists or add a target (local preview)" },

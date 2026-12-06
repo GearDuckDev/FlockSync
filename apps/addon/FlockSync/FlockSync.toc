@@ -21,6 +21,8 @@ LootSnapshots.lua
 LootRollRules.lua
 LootAwardStore.lua
 LootAwardReview.lua
+LootRollAdapter.lua
+LootContestController.lua
 Availability.lua
 Lockouts.lua
 Professions.lua
@@ -45,6 +47,7 @@ UIItemSearch.lua
 UIProfessions.lua
 MemberGroups.lua
 UIRaids.lua
+UILootContest.lua
 UILootSnapshots.lua
 UICrafters.lua
 UILfg.lua
