@@ -127,6 +127,7 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-17 | 2026-12-06 | Scheduled raid history | An officer explicitly selects the scheduled raid in game. Count a dated occurrence once, without requiring a boss kill; untracked occurrences are unverified and excluded until an officer records or confirms them. Record the union of raid members seen during tracking and credit the raid plan's assigned bench. Officers and admins may correct attendance and loot on a dated history page. |
 | L-18 | 2026-12-06 | Legacy history and loot | Preserve existing records in an unknown block, excluded from new attendance statistics, with officer deletion. Record confirmed reserve awards and other epic-or-better loot, distinguishing confirmed recipients from game loot messages that may only identify the initial looter. Officers can correct or delete history with an audit and deletion markers; no production data is to be modified during development. |
 | L-19 | 2026-12-06 | Unscheduled raids | An officer may explicitly start an unscheduled raid in game. Track the observed raid roster for attendance and include the run and its drops in normal dated history and statistics. Unscheduled raids not explicitly started remain untracked. |
+| L-20 | 2026-12-06 | Raid roster attendance | Count everyone observed in the raid group, including characters listed as disconnected. This is group membership, not proof of online availability. |
 
 ## Boundaries and implementation implications
 
@@ -208,9 +209,10 @@ along with the other core decisions and feasibility findings.
 | C-03C.2 | DONE | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Committed as `1115dfd`; automated checks passed. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
 | C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Committed as `c254ea0`; Lua 5.1 regressions and typecheck passed. Actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
 | C-04A.1 | DONE | Add API-only scheduled-run storage and audited legacy deletions. | Committed as `5b47f46`; API regression suite, migration/backup/restore, permissions, old-ledger replay and typecheck passed. |
-| C-04A.2 | READY | Add API-only storage for explicitly started unscheduled raids. | API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck pass; server candidate packaged. Component version preparation remains pending a commit request. In-game start, synchronization and website display are not implemented. |
+| C-04A.2 | DONE | Add API-only storage for explicitly started unscheduled raids. | Committed as `ecd83c2`; API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck passed. |
 | C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
-| C-04B | TODO | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
+| C-04B.1 | READY | Add a private manual-run roster capture foundation. | Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed; no player-facing controls or upload until integration is safe. Combined game acceptance and addon version preparation remain pending. |
+| C-04B | IN_PROGRESS | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
 | C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
 | C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
 
@@ -518,9 +520,9 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 #### Deferred combined acceptance checklist
 
-1. Use the C-03C.3 addon candidate, the C-03C.2 desktop/server candidates, and
-   an isolated test server, test account, disposable client folder and Windows profile.
-   Never use real SavedVariables or production configuration.
+1. Once all development is complete, use the final integrated addon, desktop and server
+   test candidates with an isolated test server, test account, disposable client folder
+   and Windows profile. Never use real SavedVariables or production configuration.
 2. On the test website create a raid, link its lineup, add multiple tiers and an officer
    hard reserve, then lock it. With the test client logged out, desktop-sync and log in;
    verify raid identity, sync time and explicit selection confirmation.
@@ -546,8 +548,19 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
    chat before confirming delivery.
 6. Test reset/reconciliation only with disposable data: verify the desktop warning,
    log in, inspect `/fs loot review`, and verify pre-reset awards cannot be retried.
-   Exercise conflicting-controller hold/retry and confirm records are retained. Report
-   exact actions, expected versus actual results and errors. Stop the test
+   Exercise conflicting-controller hold/retry and confirm records are retained.
+7. With the finished raid-history controls, explicitly track one scheduled occurrence
+   and one separate unscheduled raid. Change the group during each run, including a
+   disconnected roster member, and assign a scheduled bench member. After logout,
+   desktop sync and login, expect one verified entry per run, the roster union and
+   clearly labeled assigned bench. An unscheduled raid not started by an officer must
+   not enter the new statistics.
+8. Exercise reload, officer/guild loss, multiple controllers, stale schedules, delayed
+   sync and resets with disposable records. Confirm interruptions and conflicts are
+   visible and preserved. Check confirmed recipients versus initial-looter messages,
+   identical item copies, officer corrections and deletion replay; legacy entries
+   remain in the unknown block and do not count in the new statistics.
+9. Report exact actions, expected versus actual results and errors. Stop the test
    services and remove only the explicitly created test data/profile; do not touch live
    configuration. Game acceptance and release readiness remain pending that report.
 
@@ -575,8 +588,9 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 ### C-04: scheduled raid attendance and dated loot history
 
-**Status: API-only storage foundation implemented; scheduled in-game tracking and
-website history are not implemented.** The current attendance page still counts boss
+**Status: API storage and private manual-roster capture foundations implemented;
+player-facing in-game tracking, sync and website history are not implemented.**
+The current attendance page still counts boss
 snapshots separately and includes unscheduled raids. Do not delete or reset existing
 data to simulate the new behavior.
 
@@ -624,6 +638,31 @@ data to simulate the new behavior.
   backup/restore, offline outages, item-message localization and the combined
   controlled-game checklist. Implement in the C-04 checkpoints above; passing mocked
   tests alone does not establish in-game correctness.
+
+#### C-04B.1: local manual-roster foundation
+
+- Private addon functions can start, pause, resume and finish a manual-run capture.
+  Nothing invokes them from the UI or starts a run automatically. Roster events record
+  the union of raid GUIDs, including disconnected members even when their names or
+  connection status are unavailable. A missing, duplicated or secret GUID, missing
+  controller, unreadable raid or overfull union pauses capture without partially
+  changing the roster.
+- Logout/reload, loss of guild/officer identity, leaving the raid and database resets
+  pause an active run without deleting it. Only the original controller in the same
+  guild can resume or finish; a changed reset marker holds the record for future review.
+  Finished runs remain local and unacknowledged. No desktop upload or server merge is
+  implemented, and local IDs are not yet API UUIDs; the future bridge must map them
+  deterministically, handle exact acknowledgement and reset/deletion conflicts, and
+  preserve officer corrections before any controls are enabled.
+- Dated scheduled occurrence transport and snapshot validation, assigned bench,
+  start/stop controls, loot linkage and cross-controller conflict handling remain
+  pending. The legacy attendance page and collection have not changed. The 300-person
+  union and 1,000-run local queue limits fail closed instead of discarding records.
+- Lua 5.1 syntax checks and the manual-capture, native-roster and award-persistence
+  regressions passed; workspace typecheck passed. Isolated addon candidate ZIPs were
+  built and changed-source hashes checked. No version was bumped, no service was
+  deployed and no real SavedVariables were accessed. Actual game acceptance remains
+  deferred until the full feature is ready; this candidate is not a release.
 
 #### C-04A.1: API storage foundation
 

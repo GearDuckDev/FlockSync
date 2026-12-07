@@ -22,6 +22,8 @@ LootRollRules.lua
 LootAwardStore.lua
 LootAwardReview.lua
 LootRollAdapter.lua
+RaidHistoryStore.lua
+RaidHistoryCapture.lua
 LootContestController.lua
 Availability.lua
 Lockouts.lua
