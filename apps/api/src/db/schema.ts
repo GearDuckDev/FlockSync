@@ -1,4 +1,5 @@
 import { relations } from "drizzle-orm";
+export { raidHistory, raidHistoryAudit, legacyLedgerTombstones } from "./raidHistorySchema.js";
 export {
   lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
   lootLockStates, lootLockHistory, lootAwards

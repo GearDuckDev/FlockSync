@@ -1,0 +1,45 @@
+import type { FastifyPluginAsync } from "fastify";
+import { RaidHistoryCreateSchema, RaidHistoryDeleteSchema, RaidHistoryListQuerySchema,
+  RaidHistoryUpdateSchema } from "@flocksync/shared-types";
+import { changeRaidHistory, createRaidHistory, listRaidHistory, listRaidHistoryAudit } from "../services/raidHistory.service.js";
+
+export const raidHistoryRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/raid-history", { preHandler: app.authenticate }, async (request, reply) => {
+    const query = RaidHistoryListQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "Invalid raid history query." });
+    return listRaidHistory(query.data);
+  });
+  app.get<{ Params: { id: string } }>("/raid-history/:id/audit", {
+    preHandler: [app.authenticate, app.requireOfficer]
+  }, async (request, reply) => {
+    const query = RaidHistoryListQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "Invalid audit query." });
+    return listRaidHistoryAudit(request.params.id, query.data)
+      ?? reply.code(404).send({ error: "Raid history not found." });
+  });
+  app.post("/raid-history", { preHandler: [app.authenticate, app.requireOfficer] }, async (request, reply) => {
+    const input = RaidHistoryCreateSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "Invalid raid history." });
+    const result = createRaidHistory(input.data, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return reply.code(201).send(result.run);
+  });
+  app.put<{ Params: { id: string } }>("/raid-history/:id", {
+    preHandler: [app.authenticate, app.requireOfficer]
+  }, async (request, reply) => {
+    const input = RaidHistoryUpdateSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "Invalid raid history update." });
+    const result = changeRaidHistory(request.params.id, input.data, request.user, false);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return result.run;
+  });
+  app.delete<{ Params: { id: string } }>("/raid-history/:id", {
+    preHandler: [app.authenticate, app.requireOfficer]
+  }, async (request, reply) => {
+    const input = RaidHistoryDeleteSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "Invalid raid history deletion." });
+    const result = changeRaidHistory(request.params.id, input.data, request.user, true);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return result.run;
+  });
+};

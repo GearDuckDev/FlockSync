@@ -4,7 +4,7 @@
 - Stage: MANAGED_LOOT_TEST_CANDIDATE
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED; C-03C.3 game integration is implemented as a test candidate, pending controlled game acceptance.
+- Implementation authorization: GRANTED; C-04A storage foundation is implemented as an API-only candidate. Scheduled raid tracking and combined game acceptance remain incomplete.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -124,6 +124,8 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-14 | 2026-12-06 | D-06, D-11, D-15 | One designated loot controller per raid; block or warn about conflicting controllers. Confirmed awards and consumed picks must be persisted and synchronized to the website and other collectors. Interruptions and rerolls without results stop for an officer instead of silently choosing a winner. |
 | L-15 | 2026-12-06 | Award sync timing | A confirmed award immediately consumes its reservation on the current controller to prevent reuse. Website and other collectors update via logout, desktop sync, then login; no live server connection or in-game helper-file writes are required. |
 | L-16 | 2026-12-06 | Reset and controller conflicts | Keep pre-reset pending awards in a separate review queue so other syncs can continue. Keep conflicting-controller awards for officer review without overwriting server awards. |
+| L-17 | 2026-12-06 | Scheduled raid history | An officer explicitly selects the scheduled raid in game. Count a dated occurrence once, without requiring a boss kill; untracked occurrences are unverified and excluded until an officer records or confirms them. Record the union of raid members seen during tracking and credit the raid plan's assigned bench. Officers and admins may correct attendance and loot on a dated history page. |
+| L-18 | 2026-12-06 | Legacy history and loot | Preserve existing records in an unknown block, excluded from new attendance statistics, with officer deletion. Record confirmed reserve awards and other epic-or-better loot, distinguishing confirmed recipients from game loot messages that may only identify the initial looter. Officers can correct or delete history with an audit and deletion markers; no production data is to be modified during development. |
 
 ## Boundaries and implementation implications
 
@@ -203,7 +205,12 @@ along with the other core decisions and feasibility findings.
 | C-03B | DONE | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Committed as `27ba5a1`; Lua 5.1 regressions passed. Actual game acceptance and integration with rolling remain pending. |
 | C-03C.1 | DONE | Implement and test the offline roll-rule engine. | Committed in `1115dfd`; Lua 5.1 fixtures cover eligibility, tiers, hard reserves, valid rolls and ties. |
 | C-03C.2 | DONE | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Committed as `1115dfd`; automated checks passed. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
-| C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Lua 5.1 regressions and typecheck passed; actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
+| C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Committed as `c254ea0`; Lua 5.1 regressions and typecheck passed. Actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
+| C-04A.1 | READY | Add API-only scheduled-run storage and audited legacy deletions. | API regression suite (36 tests), migration/backup/restore, permissions, old-ledger replay and typecheck pass; server candidate packaged. Version preparation is pending a commit request. This does not yet change the website or addon. |
+| C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1 supplies the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
+| C-04B | TODO | Let a collector select a scheduled raid and capture participants and loot offline. | Record event-driven roster changes and assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
+| C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
+| C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
 
 ### C-01: draft-session contract and limitations
 
@@ -563,3 +570,87 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
   localized system messages, raid API behavior, chat delivery or loot permissions.
   Controlled game acceptance, the checklist above and a final version bump are still
   required before commit/release readiness. No deployment or publication is authorized.
+
+### C-04: scheduled raid attendance and dated loot history
+
+**Status: API-only storage foundation implemented; scheduled in-game tracking and
+website history are not implemented.** The current attendance page still counts boss
+snapshots separately and includes unscheduled raids. Do not delete or reset existing
+data to simulate the new behavior.
+
+- A scheduled plan is recurring, not an actual run. Keep each occurrence's date,
+  plan identity, time zone and schedule snapshot so later edits or deletion of the
+  plan cannot silently rewrite history. Never infer that an untracked occurrence
+  happened: display it as unverified, outside the attendance denominator, until an
+  officer confirms or records it. Handle overnight schedules and daylight-saving
+  transitions explicitly; avoid generating historical occurrences from a plan that
+  did not yet exist or whose previous schedule is unknown.
+- One designated collector explicitly chooses the scheduled occurrence in game and
+  starts tracking. Capture the initial raid roster and event-driven roster changes
+  while active; union characters observed during that run. Preserve the plan's
+  assigned bench separately and credit it as agreed, with clear labeling that bench
+  assignment is not proof of actual availability. Officers and admins may correct
+  the dated attendance. Each verified occurrence contributes at most one raid to a
+  player and the denominator, even when multiple bosses were killed.
+- No collector or synchronized snapshot means presence cannot be reconstructed
+  automatically. The website must allow an officer to confirm or record such a run
+  and correct its attendance. Define and test run start/end, reload, delayed sync,
+  multiple collectors, schedule updates and guild identity without silently joining
+  a different occurrence. Do not use a time-and-instance guess for legacy records.
+- Preserve existing boss snapshots and loot entries under **Unknown / legacy**,
+  excluded from the new statistics. Officers can inspect and delete a run or an
+  individual attendance/loot entry from history. Deletion is an audited tombstone,
+  not silent permanent erasure: old SavedVariables, retries and multiple collectors
+  must not resurrect removed records. Record actor, time and before/after details for
+  corrections; surface conflicts rather than overwriting newer edits. No production
+  deletion, database reset or migration has been performed.
+- Include confirmed hard/soft-reserve awards and other epic-or-better loot in the
+  dated run. Confirmed delivery identifies the final recipient; a game loot message
+  may only identify the initial looter, not a later trade. Label this distinction,
+  permit officer corrections and avoid counting the same award twice while preserving
+  distinct identical item copies. Unmatched or ambiguous records must remain visible
+  for review rather than being silently assigned or discarded.
+- Compatibility and release gates include old clients and retained SavedVariables,
+  backfill ambiguity, authorization, retries, sync/reset conflicts, migration and
+  backup/restore, offline outages, item-message localization and the combined
+  controlled-game checklist. Implement in the C-04 checkpoints above; passing mocked
+  tests alone does not establish in-game correctness.
+
+#### C-04A.1: API storage foundation
+
+- An officer/admin API can create a dated, unverified or manually verified occurrence
+  for an existing RAID plan. The supplied start must match its current weekday, start
+  time and IANA time zone; future occurrences cannot be verified. The plan's name,
+  instance and schedule are copied into the record, so later plan edits do not rewrite
+  history. An explicitly recorded past occurrence is an officer assertion, not proof
+  that today's schedule was in effect then. Duplicate plan/local-date occurrences,
+  including a repeated DST hour or deleted occurrence, are rejected.
+- Officers/admins can correct roster, bench and **manually entered** loot, or delete a
+  run. Revision checks reject stale edits; updates require a newer server epoch and a
+  reason. Every change and deletion retains the actor, reason, before/after record and
+  a deletion marker. The manual API cannot claim that an entry is a confirmed award.
+  Confirmed awards and captured drops are not linked to these runs yet.
+- Existing loot and attendance tables are preserved. Officer/admin legacy-delete APIs
+  hide individual entries with an audited deletion marker rather than erasing the row;
+  a tested old-ledger upload cannot make a hidden entry visible again. Until C-04C,
+  undeleted legacy records still appear in the existing page and affect its old
+  statistics; there is no unknown-history UI yet.
+- All 36 API production tests, including the new migration, permissions,
+  rollback, replay, restart and backup/restore checks, passed. Workspace typecheck and
+  API/shared builds passed. The server development ZIP was rebuilt and checked against
+  changed source hashes and for excluded data. No production service was changed;
+  temporary test services stopped. The ZIP is not a release or a complete feature.
+
+Testing available now (isolated only):
+
+1. Run `pnpm --filter @flocksync/api test:production` from the repository root.
+   Expect all tests to pass; they start disposable local services, then stop them and
+   remove their test databases. Report any errors and do not point them at production.
+2. The rebuilt `release\FlockSync_Remote_Server_Deploy.zip` is a development candidate.
+   Do not deploy it to production. Its API has no website buttons for this work.
+
+Deferred: once C-04B/C are implemented, use the combined isolated game checklist above
+to verify scheduled occurrences, changing raid/bench participation, offline recovery,
+final award versus initial-looter history, officer corrections and legacy deletion.
+Report expected versus actual results and errors; stop the test services and remove only
+the explicitly created test data. Game acceptance and release readiness remain blocked.

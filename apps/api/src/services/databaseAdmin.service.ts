@@ -9,7 +9,8 @@ import {
   playerAliases, raidTeams, themeDefaults, userThemes, guildIdentity,
   lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
   lootLockStates, lootLockHistory, lootAwards,
-  characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations
+  characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations,
+  raidHistory, raidHistoryAudit, legacyLedgerTombstones
 } from "../db/schema.js";
 import { migrateDatabase } from "../db/migrate.js";
 import { env } from "../config/env.js";
@@ -155,6 +156,9 @@ export const wipeDatabase = () => runExclusive(async () => {
   await writeDatabaseAdminState({ ...state, databaseResetAt });
   try {
     db.transaction((transaction) => {
+      transaction.delete(raidHistoryAudit).run();
+      transaction.delete(raidHistory).run();
+      transaction.delete(legacyLedgerTombstones).run();
       transaction.delete(lootSessionAudit).run();
       transaction.delete(hardReserveAudit).run();
       transaction.delete(hardReserves).run();

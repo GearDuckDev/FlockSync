@@ -1,8 +1,8 @@
-import { desc } from "drizzle-orm";
+import { desc, eq, notInArray } from "drizzle-orm";
 import { AttendanceRecordSchema, LootRecordSchema } from "@flocksync/shared-types";
 import type { AttendanceRecord, LootRecord } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { attendance, lootHistory } from "../db/schema.js";
+import { attendance, lootHistory, legacyLedgerTombstones } from "../db/schema.js";
 
 const parseGuids = (text: string): unknown => {
   try {
@@ -13,7 +13,10 @@ const parseGuids = (text: string): unknown => {
 };
 
 export const listLoot = (limit: number): LootRecord[] =>
-  db.select().from(lootHistory).orderBy(desc(lootHistory.timestamp)).limit(limit).all()
+  db.select().from(lootHistory)
+    .where(notInArray(lootHistory.id, db.select({ id: legacyLedgerTombstones.recordId })
+      .from(legacyLedgerTombstones).where(eq(legacyLedgerTombstones.kind, "LOOT"))))
+    .orderBy(desc(lootHistory.timestamp)).limit(limit).all()
     .map((row) => LootRecordSchema.parse({
       id: row.id,
       itemId: row.itemId,
@@ -26,7 +29,10 @@ export const listLoot = (limit: number): LootRecord[] =>
     }));
 
 export const listAttendance = (limit: number): AttendanceRecord[] =>
-  db.select().from(attendance).orderBy(desc(attendance.timestamp)).limit(limit).all()
+  db.select().from(attendance)
+    .where(notInArray(attendance.id, db.select({ id: legacyLedgerTombstones.recordId })
+      .from(legacyLedgerTombstones).where(eq(legacyLedgerTombstones.kind, "ATTENDANCE"))))
+    .orderBy(desc(attendance.timestamp)).limit(limit).all()
     .map((row) => AttendanceRecordSchema.parse({
       id: row.id,
       instanceName: row.instanceName,
