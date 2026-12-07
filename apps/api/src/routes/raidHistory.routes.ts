@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
-import { RaidHistoryCreateSchema, RaidHistoryDeleteSchema, RaidHistoryListQuerySchema,
+import { ManualRaidHistoryCreateSchema, RaidHistoryCreateSchema, RaidHistoryDeleteSchema, RaidHistoryListQuerySchema,
   RaidHistoryUpdateSchema } from "@flocksync/shared-types";
-import { changeRaidHistory, createRaidHistory, listRaidHistory, listRaidHistoryAudit } from "../services/raidHistory.service.js";
+import { changeRaidHistory, createManualRaidHistory, createRaidHistory, listRaidHistory,
+  listRaidHistoryAudit } from "../services/raidHistory.service.js";
 
 export const raidHistoryRoutes: FastifyPluginAsync = async (app) => {
   app.get("/raid-history", { preHandler: app.authenticate }, async (request, reply) => {
@@ -21,6 +22,13 @@ export const raidHistoryRoutes: FastifyPluginAsync = async (app) => {
     const input = RaidHistoryCreateSchema.safeParse(request.body);
     if (!input.success) return reply.code(400).send({ error: "Invalid raid history." });
     const result = createRaidHistory(input.data, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return reply.code(201).send(result.run);
+  });
+  app.post("/raid-history/manual", { preHandler: [app.authenticate, app.requireOfficer] }, async (request, reply) => {
+    const input = ManualRaidHistoryCreateSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "Invalid manual raid history." });
+    const result = createManualRaidHistory(input.data, request.user);
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
     return reply.code(201).send(result.run);
   });

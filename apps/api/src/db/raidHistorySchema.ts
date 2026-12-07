@@ -2,10 +2,13 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 
 export const raidHistory = sqliteTable("raid_history", {
   id: text("id").primaryKey(),
-  raidTeamId: text("raid_team_id").notNull(),
-  scheduledAt: integer("scheduled_at").notNull(),
-  localDate: text("local_date").notNull(),
-  scheduleJson: text("schedule_json").notNull(),
+  kind: text("kind", { enum: ["SCHEDULED", "MANUAL"] }).notNull().default("SCHEDULED"),
+  raidTeamId: text("raid_team_id"),
+  scheduledAt: integer("scheduled_at"),
+  startedAt: integer("started_at"),
+  localDate: text("local_date"),
+  scheduleJson: text("schedule_json"),
+  instanceName: text("instance_name"),
   contentsJson: text("contents_json").notNull(),
   revision: integer("revision").notNull(),
   createdAt: integer("created_at").notNull(),

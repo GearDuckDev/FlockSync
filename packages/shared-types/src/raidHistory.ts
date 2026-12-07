@@ -41,6 +41,14 @@ export const RaidHistoryCreateSchema = z.object({
   contents: OfficerContentsSchema
 }).strict();
 
+export const ManualRaidHistoryCreateSchema = z.object({
+  id: z.string().uuid(),
+  instanceName: z.string().trim().min(1).max(80),
+  startedAt: EpochSchema,
+  rosterGuids: GuidsSchema.refine((values) => values.length > 0, "A raid roster is required"),
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
 export const RaidHistoryUpdateSchema = z.object({
   expectedRevision: z.number().int().positive(),
   reason: z.string().trim().min(3).max(500),
@@ -57,28 +65,53 @@ export const RaidHistoryListQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().default(0)
 }).strict();
 
-export const RaidHistorySchema = z.object({
+const commonFields = {
   id: z.string().uuid(),
-  raidTeamId: z.string().uuid(),
-  scheduledAt: EpochSchema,
-  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  schedule: z.object({
+  contents: RaidHistoryContentsSchema,
+  revision: z.number().int().positive(),
+  createdAt: EpochSchema,
+  updatedAt: EpochSchema,
+  deleted: z.boolean()
+};
+
+const ScheduledRaidHistorySchema = z.object({
+    ...commonFields,
+    kind: z.literal("SCHEDULED"),
+    raidTeamId: z.string().uuid(),
+    scheduledAt: EpochSchema,
+    startedAt: z.null(),
+    localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    instanceName: z.null(),
+    schedule: z.object({
     name: z.string().min(1).max(80),
     instanceName: z.string().min(1).max(80),
     scheduledDay: z.string().min(1),
     startTime: z.string().min(1),
     endTime: z.string().min(1),
     timezone: z.string().min(1).max(64)
-  }).strict(),
-  contents: RaidHistoryContentsSchema,
-  revision: z.number().int().positive(),
-  createdAt: EpochSchema,
-  updatedAt: EpochSchema,
-  deleted: z.boolean()
-}).strict();
+    }).strict()
+  }).strict();
+export const LegacyRaidHistorySchema = ScheduledRaidHistorySchema.omit({
+  kind: true, startedAt: true, instanceName: true
+});
+
+export const RaidHistorySchema = z.discriminatedUnion("kind", [
+  ScheduledRaidHistorySchema,
+  z.object({
+    ...commonFields,
+    kind: z.literal("MANUAL"),
+    raidTeamId: z.null(),
+    scheduledAt: z.null(),
+    startedAt: EpochSchema,
+    localDate: z.null(),
+    instanceName: z.string().min(1).max(80),
+    schedule: z.null()
+  }).strict()
+]);
 
 export type RaidHistory = z.infer<typeof RaidHistorySchema>;
 export type RaidHistoryCreate = z.infer<typeof RaidHistoryCreateSchema>;
+export type ManualRaidHistoryCreate = z.infer<typeof ManualRaidHistoryCreateSchema>;
 export type RaidHistoryUpdate = z.infer<typeof RaidHistoryUpdateSchema>;
 export type RaidHistoryDelete = z.infer<typeof RaidHistoryDeleteSchema>;
 export type RaidHistoryListQuery = z.infer<typeof RaidHistoryListQuerySchema>;

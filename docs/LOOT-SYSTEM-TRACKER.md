@@ -4,7 +4,7 @@
 - Stage: MANAGED_LOOT_TEST_CANDIDATE
 - Last updated: 2026-12-06
 - Branch: `feature/tiered-soft-res-loot`
-- Implementation authorization: GRANTED; C-04A storage foundation is implemented as an API-only candidate. Scheduled raid tracking and combined game acceptance remain incomplete.
+- Implementation authorization: GRANTED; C-04A scheduled and unscheduled storage foundations are implemented as API-only candidates. In-game tracking and combined game acceptance remain incomplete.
 - Governing instructions: [copilot-instructions.md](../.github/copilot-instructions.md)
 
 ## How we use this tracker
@@ -126,6 +126,7 @@ Some core choices are approved below; remaining details stay OPEN. Drafts do not
 | L-16 | 2026-12-06 | Reset and controller conflicts | Keep pre-reset pending awards in a separate review queue so other syncs can continue. Keep conflicting-controller awards for officer review without overwriting server awards. |
 | L-17 | 2026-12-06 | Scheduled raid history | An officer explicitly selects the scheduled raid in game. Count a dated occurrence once, without requiring a boss kill; untracked occurrences are unverified and excluded until an officer records or confirms them. Record the union of raid members seen during tracking and credit the raid plan's assigned bench. Officers and admins may correct attendance and loot on a dated history page. |
 | L-18 | 2026-12-06 | Legacy history and loot | Preserve existing records in an unknown block, excluded from new attendance statistics, with officer deletion. Record confirmed reserve awards and other epic-or-better loot, distinguishing confirmed recipients from game loot messages that may only identify the initial looter. Officers can correct or delete history with an audit and deletion markers; no production data is to be modified during development. |
+| L-19 | 2026-12-06 | Unscheduled raids | An officer may explicitly start an unscheduled raid in game. Track the observed raid roster for attendance and include the run and its drops in normal dated history and statistics. Unscheduled raids not explicitly started remain untracked. |
 
 ## Boundaries and implementation implications
 
@@ -206,9 +207,10 @@ along with the other core decisions and feasibility findings.
 | C-03C.1 | DONE | Implement and test the offline roll-rule engine. | Committed in `1115dfd`; Lua 5.1 fixtures cover eligibility, tiers, hard reserves, valid rolls and ties. |
 | C-03C.2 | DONE | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Committed as `1115dfd`; automated checks passed. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
 | C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Committed as `c254ea0`; Lua 5.1 regressions and typecheck passed. Actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
-| C-04A.1 | READY | Add API-only scheduled-run storage and audited legacy deletions. | API regression suite (36 tests), migration/backup/restore, permissions, old-ledger replay and typecheck pass; server candidate packaged. Version preparation is pending a commit request. This does not yet change the website or addon. |
-| C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1 supplies the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
-| C-04B | TODO | Let a collector select a scheduled raid and capture participants and loot offline. | Record event-driven roster changes and assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
+| C-04A.1 | DONE | Add API-only scheduled-run storage and audited legacy deletions. | Committed as `5b47f46`; API regression suite, migration/backup/restore, permissions, old-ledger replay and typecheck passed. |
+| C-04A.2 | READY | Add API-only storage for explicitly started unscheduled raids. | API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck pass; server candidate packaged. Component version preparation remains pending a commit request. In-game start, synchronization and website display are not implemented. |
+| C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
+| C-04B | TODO | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
 | C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
 | C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
 
@@ -592,6 +594,13 @@ data to simulate the new behavior.
   assignment is not proof of actual availability. Officers and admins may correct
   the dated attendance. Each verified occurrence contributes at most one raid to a
   player and the denominator, even when multiple bosses were killed.
+- Alternatively, an officer may explicitly start an **unscheduled** run in game. Use
+  the live raid roster and its changes, without inventing a scheduled plan or assigned
+  bench; an officer can make later corrections. Show it as unscheduled in the dated
+  history, track its loot and count it as a normal verified occurrence. Never create
+  a run merely because a player joined an otherwise unscheduled raid. Officers should
+  not start both scheduled and unscheduled records for the same raid; independently
+  operating offline controllers cannot detect that conflict automatically.
 - No collector or synchronized snapshot means presence cannot be reconstructed
   automatically. The website must allow an officer to confirm or record such a run
   and correct its attendance. Define and test run start/end, reload, delayed sync,
@@ -650,7 +659,29 @@ Testing available now (isolated only):
    Do not deploy it to production. Its API has no website buttons for this work.
 
 Deferred: once C-04B/C are implemented, use the combined isolated game checklist above
-to verify scheduled occurrences, changing raid/bench participation, offline recovery,
-final award versus initial-looter history, officer corrections and legacy deletion.
+to verify scheduled occurrences, an officer-started unscheduled run and an unstarted
+unscheduled raid, changing raid/bench participation, offline recovery, final award
+versus initial-looter history, officer corrections and legacy deletion.
 Report expected versus actual results and errors; stop the test services and remove only
 the explicitly created test data. Game acceptance and release readiness remain blocked.
+
+#### C-04A.2: unscheduled raid storage
+
+- The API now distinguishes scheduled occurrences from explicitly created manual
+  runs. An officer/admin can submit a stable run ID, instance, start time and nonempty
+  observed roster; the record starts verified with no invented plan or assigned bench.
+  Runs appear in the same API listing and can use existing officer correction, audit
+  and deletion handling. No automatic unscheduled raid detection is enabled.
+- An exact retry by the same officer returns the existing run without overwriting
+  later corrections; changing the original request or retrying after deletion produces
+  a conflict. The populated-database migration preserves existing scheduled entries
+  and original audit bytes, with legacy audit records normalized only when read.
+  Multiple independently started controllers can still create duplicate runs; avoid
+  starting the same raid twice and resolve conflicts through the future history UI.
+- This is **API-only groundwork**: no in-game button, roster-change capture, offline
+  run sync, loot linkage, website history or scheduled-only statistics exists yet.
+  The existing website therefore still shows its old statistics.
+- All 37 API production tests, including populated migration, backup/restore, access
+  checks, retries and deletion, and workspace typecheck passed. The server development
+  ZIP was refreshed; no production deployment occurred, and test services stopped.
+  The user's combined manual test remains deferred until all development is complete.

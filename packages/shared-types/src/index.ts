@@ -59,9 +59,10 @@ export type { AttunementChain, AttunementStep } from "./attunements.js";
 export { AttendanceRecordSchema, LootRecordSchema } from "./ledger.js";
 export type { AttendanceRecord, LootRecord } from "./ledger.js";
 export { RaidHistorySchema, RaidHistoryCreateSchema, RaidHistoryUpdateSchema,
-  RaidHistoryDeleteSchema, RaidHistoryListQuerySchema, RaidHistoryLootSchema } from "./raidHistory.js";
+  LegacyRaidHistorySchema, ManualRaidHistoryCreateSchema, RaidHistoryDeleteSchema,
+  RaidHistoryListQuerySchema, RaidHistoryLootSchema } from "./raidHistory.js";
 export type { RaidHistory, RaidHistoryCreate, RaidHistoryUpdate, RaidHistoryDelete,
-  RaidHistoryListQuery } from "./raidHistory.js";
+  RaidHistoryListQuery, ManualRaidHistoryCreate } from "./raidHistory.js";
 export { LootAwardSchema, LootAwardsSchema, LootAwardResetConflictSchema, LootAwardSyncSchema } from "./lootAwards.js";
 export type { LootAward, LootAwardSync } from "./lootAwards.js";
 
