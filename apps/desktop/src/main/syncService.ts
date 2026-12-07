@@ -85,5 +85,19 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
     : res.data.lootAwardSync.status === 'UNAVAILABLE'
       ? `Confirmed loot awards unavailable: ${res.data.lootAwardSync.reason}.`
       : `${res.data.lootAwardSync.awards.length} confirmed loot award(s) returned.`;
-  return log('SUCCESS', count, `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot} ${awards}`);
+  const occurrenceSync = res.data.raidOccurrenceSync;
+  const blocked = occurrenceSync?.status === 'AVAILABLE'
+    ? occurrenceSync.occurrences.filter((entry) => entry.status === 'UNAVAILABLE') : [];
+  const reasons = [...new Set(blocked.map((entry) => entry.reason))].join(', ');
+  const occurrences = occurrenceSync === undefined
+    ? 'Server does not support dated raid previews yet.'
+    : occurrenceSync.status === 'UNAVAILABLE'
+      ? `Dated raid previews unavailable: ${occurrenceSync.reason}.`
+      : `${occurrenceSync.occurrences.length - blocked.length} dated raid preview(s) saved; `
+        + `${blocked.length} unavailable${reasons ? ` (${reasons})` : ''}; `
+        + `${occurrenceSync.issues.length} plan(s) have an invalid time zone. Not yet usable in game.`;
+  const previewError = occurrenceSync?.status === 'UNAVAILABLE'
+    || (occurrenceSync?.status === 'AVAILABLE' && occurrenceSync.issues.length > 0);
+  return log(previewError ? 'ERROR' : 'SUCCESS', count,
+    `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot} ${awards} ${occurrences}`);
 };

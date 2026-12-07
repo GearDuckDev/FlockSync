@@ -17,6 +17,7 @@ import { linkedLoot } from "./raidLootLinks.service.js";
 import { publishIfLocked } from "./lootLocks.service.js";
 import { availableLootSync } from "./lootSync.service.js";
 import { listLootAwards, uploadLootAwards } from "./lootAwards.service.js";
+import { availableRaidOccurrenceSync, RaidOccurrenceGuildConflict } from "./raidOccurrenceSync.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -84,11 +85,16 @@ export const processOfficerSync = async (
   payload: OfficerSyncPayload,
   actor: AuthUser,
   includeLootSnapshots: boolean,
-  includeLootAwards: boolean
+  includeLootAwards: boolean,
+  includeRaidOccurrences: boolean
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
   db.transaction((transaction) => {
+    const knownGuild = includeRaidOccurrences ? transaction.select().from(guildIdentity).get() : undefined;
+    if (knownGuild && payload.collectorGuild && knownGuild.name !== payload.collectorGuild.name) {
+      throw new RaidOccurrenceGuildConflict();
+    }
     uploadLootAwards(transaction, payload.lootAwards ?? [], payload.collectorGuild?.name, actor, databaseResetAt, now);
     const identityChanges = new Set<string>();
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
@@ -230,6 +236,11 @@ export const processOfficerSync = async (
         ? { status: "AVAILABLE" as const, awards: listLootAwards(payload.collectorGuild.name) }
         : { status: "UNAVAILABLE" as const, reason: lootSync.status === "UNAVAILABLE"
           ? lootSync.reason : "GUILD_IDENTITY_REQUIRED" as const }
+    } : {}),
+    ...(includeRaidOccurrences ? { raidOccurrenceSync: sameGuild
+      ? availableRaidOccurrenceSync(now)
+      : { status: "UNAVAILABLE" as const,
+        reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const }
     } : {}),
     ...buildGuildSnapshot()
   };

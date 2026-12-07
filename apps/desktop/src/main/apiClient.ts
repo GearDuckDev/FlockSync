@@ -61,6 +61,7 @@ export const apiSync = async (
       'content-type': 'application/json', authorization: `Bearer ${token}`,
       'x-flocksync-loot-snapshots': '1',
       'x-flocksync-loot-awards': '1',
+      'x-flocksync-raid-occurrences': '1',
     },
     body: JSON.stringify({ ...payload, includeHelperReleases: true }),
   });

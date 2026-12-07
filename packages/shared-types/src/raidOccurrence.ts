@@ -43,5 +43,35 @@ export const RaidOccurrencePreviewSchema = z.discriminatedUnion("status", [
   }).strict()
 ]);
 
+export const RaidOccurrenceSyncSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("AVAILABLE"),
+    occurrences: z.array(RaidOccurrencePreviewSchema).max(300),
+    issues: z.array(z.object({
+      raidTeamId: z.string().uuid(),
+      reason: z.literal("INVALID_TIMEZONE")
+    }).strict()).max(100)
+  }).strict().superRefine((value, context) => {
+    const occurrences = new Set<string>();
+    for (const occurrence of value.occurrences) {
+      const key = `${occurrence.raidTeamId}:${occurrence.localDate}`;
+      if (occurrences.has(key)) context.addIssue({ code: "custom", message: "Duplicate occurrence" });
+      occurrences.add(key);
+    }
+    const issues = new Set<string>();
+    for (const issue of value.issues) {
+      if (issues.has(issue.raidTeamId) || value.occurrences.some((occurrence) => occurrence.raidTeamId === issue.raidTeamId)) {
+        context.addIssue({ code: "custom", message: "Conflicting raid plan issue" });
+      }
+      issues.add(issue.raidTeamId);
+    }
+  }),
+  z.object({
+    status: z.literal("UNAVAILABLE"),
+    reason: z.enum(["GUILD_IDENTITY_REQUIRED", "GUILD_MISMATCH", "TOO_MANY_RAID_TEAMS"])
+  }).strict()
+]);
+
 export type RaidOccurrenceQuery = z.infer<typeof RaidOccurrenceQuerySchema>;
 export type RaidOccurrencePreview = z.infer<typeof RaidOccurrencePreviewSchema>;
+export type RaidOccurrenceSync = z.infer<typeof RaidOccurrenceSyncSchema>;

@@ -16,6 +16,7 @@ import { guildIdentity } from "../db/schema.js";
 import { KillSyncConflict } from "../services/killList.service.js";
 import { normalizeSyncRealms } from "../services/realmIdentity.js";
 import { LootAwardConflict, LootAwardResetConflict } from "../services/lootAwards.service.js";
+import { RaidOccurrenceGuildConflict } from "../services/raidOccurrenceSync.js";
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -35,6 +36,7 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     }
     const data = normalizeSyncRealms(parsed.data);
     const includeLootAwards = request.headers["x-flocksync-loot-awards"] === "1";
+    const includeRaidOccurrences = request.headers["x-flocksync-raid-occurrences"] === "1";
     if (data.lootAwards?.length && !includeLootAwards) {
       return reply.code(400).send({ error: "Award sync capability is required when uploading awards." });
     }
@@ -52,9 +54,10 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
       result = await processOfficerSync(data, request.user,
-        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards);
+        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards, includeRaidOccurrences);
     } catch (error) {
-      if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)) throw error;
+      if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)
+        && !(error instanceof RaidOccurrenceGuildConflict)) throw error;
       request.log.warn({ by: request.user.id, error: error.message }, "Sync upload conflict");
       if (error instanceof LootAwardResetConflict) {
         return reply.code(409).send({ error: error.message, code: "LOOT_AWARDS_RESET",

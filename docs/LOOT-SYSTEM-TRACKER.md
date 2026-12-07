@@ -212,7 +212,8 @@ along with the other core decisions and feasibility findings.
 | C-04A.2 | DONE | Add API-only storage for explicitly started unscheduled raids. | Committed as `ecd83c2`; API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck passed. |
 | C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
 | C-04B.1 | DONE | Add a private manual-run roster capture foundation. | Committed as `8a49d5d`; Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed. Combined game acceptance remains pending. |
-| C-04B.2 | READY | Provide an officer-only dated occurrence preview. | Seven focused API regressions, affected build and workspace typecheck passed; server candidate packaged and checked. No in-game transport yet; component version preparation and combined game acceptance remain pending. |
+| C-04B.2 | DONE | Provide an officer-only dated occurrence preview. | Committed as `c4103fb`; seven focused API regressions, affected build and workspace typecheck passed; server candidate packaged and checked. |
+| C-04B.3 | READY | Transfer dated previews to the collector helper file. | Ten focused API and ten desktop tests, including a real isolated API-to-helper round trip, passed; API/desktop builds, workspace typecheck and development candidates passed. In-game use, durable guild binding, version preparation and combined game acceptance remain pending. |
 | C-04B | IN_PROGRESS | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
 | C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
 | C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
@@ -589,7 +590,7 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 ### C-04: scheduled raid attendance and dated loot history
 
-**Status: API storage, occurrence preview and private manual-roster capture foundations implemented;
+**Status: API storage, occurrence preview/desktop transport and private manual-roster capture foundations implemented;
 player-facing in-game tracking, sync and website history are not implemented.**
 The current attendance page still counts boss
 snapshots separately and includes unscheduled raids. Do not delete or reset existing
@@ -682,8 +683,8 @@ data to simulate the new behavior.
   The conservative plan-change rule may also reject an old run after a harmless
   lineup edit, because the old plan is not versioned. Officers can use later history
   correction workflows rather than fabricate an old schedule.
-- This endpoint is a prerequisite only: it is not included in desktop/helper sync and
-  cannot yet be selected in game. No scheduled capture, bench credit, upload, loot
+- This endpoint is a prerequisite only. C-04B.3 transports its previews to the helper,
+  but they cannot yet be selected in game. No scheduled capture, bench credit, upload, loot
   linkage, new website statistics or historic occurrence generation is implemented.
   Existing client sync responses remain unchanged.
 - Seven focused API regressions passed, including authorization, history/tombstone
@@ -692,6 +693,30 @@ data to simulate the new behavior.
   hashes and exclusion of sensitive/generated data were verified. Disposable test
   services stopped. No deployment, publication, version bump or game acceptance
   occurred.
+
+#### C-04B.3: dated preview transport
+
+- New desktop clients negotiate dated previews explicitly. The server returns each
+  raid plan's matching dates from the preceding local calendar day through the next
+  14 local days, with immutable schedule/bench snapshots or explicit unavailable
+  reasons. This is a preview window, not evidence that a raid happened, and does not
+  create history. Invalid time zones and more than 100 raid teams are surfaced rather
+  than silently skipped or truncated. Desktop writes the validated response to the
+  helper and reports invalid plans, unavailable previews and older servers.
+- Within the sync transaction, a mismatching known guild prevents the entire new-client
+  sync; matching guild names on connected realms remain supported. Old clients do not
+  receive the new field and retain their prior sync behavior. **Limitation:** legacy
+  sync can still change the server's shared guild identity; raid plans do not yet have
+  durable guild ownership. Do not enable in-game selection or treat this as protection
+  against cross-version guild switches until that binding and conflict handling are
+  addressed. Helper timestamp, reset, authorization, duplicate and stale-snapshot
+  checks are also required before the addon uses these previews.
+- Ten focused API tests and ten desktop tests passed, including concurrent guild
+  bootstrap, deleted history, old-server compatibility and a real disposable
+  API-to-desktop-to-helper round trip. API and desktop builds and workspace typecheck
+  passed. The server ZIP and unsigned isolated desktop candidates were rebuilt and
+  their packaged source checked. Test services stopped; no production data, deployment,
+  publication or manual game acceptance was involved.
 
 #### C-04A.1: API storage foundation
 
@@ -746,9 +771,9 @@ the explicitly created test data. Game acceptance and release readiness remain b
   and original audit bytes, with legacy audit records normalized only when read.
   Multiple independently started controllers can still create duplicate runs; avoid
   starting the same raid twice and resolve conflicts through the future history UI.
-- This is **API-only groundwork**: no in-game button, roster-change capture, offline
-  run sync, loot linkage, website history or scheduled-only statistics exists yet.
-  The existing website therefore still shows its old statistics.
+- This was **API-only groundwork** at that checkpoint. C-04B.1 has since added private
+  roster capture, but no in-game button, offline run sync, loot linkage, website history
+  or scheduled-only statistics exists yet. The website still shows its old statistics.
 - All 37 API production tests, including populated migration, backup/restore, access
   checks, retries and deletion, and workspace typecheck passed. The server development
   ZIP was refreshed; no production deployment occurred, and test services stopped.

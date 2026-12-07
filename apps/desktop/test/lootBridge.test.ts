@@ -82,6 +82,11 @@ test('real API and desktop transfer and clear locked loot in an isolated helper 
     const sent = await syncFile(file, context);
     assert.match(sent.message, /1 locked loot raid/);
     const parseHelper = async () => ServerReturnPayloadSchema.parse(luaToJs(parseLuaAssignment(await readFile(helper, 'utf8'), 'FlockSyncHelperDB')));
+    const dated = (await parseHelper()).raidOccurrenceSync;
+    assert.equal(dated?.status, 'AVAILABLE');
+    if (dated?.status !== 'AVAILABLE') assert.fail('Expected dated raid previews');
+    assert.ok(dated.occurrences.some((occurrence) => occurrence.raidTeamId === team.id
+      && occurrence.status === 'AVAILABLE' && occurrence.benchGuids.includes('one')));
     const first = (await parseHelper()).lootSync;
     assert.equal(first?.status, 'AVAILABLE');
     if (first?.status !== 'AVAILABLE') assert.fail('Expected locked raid');
