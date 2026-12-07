@@ -63,6 +63,8 @@ export { RaidHistorySchema, RaidHistoryCreateSchema, RaidHistoryUpdateSchema,
   RaidHistoryListQuerySchema, RaidHistoryLootSchema } from "./raidHistory.js";
 export type { RaidHistory, RaidHistoryCreate, RaidHistoryUpdate, RaidHistoryDelete,
   RaidHistoryListQuery, ManualRaidHistoryCreate } from "./raidHistory.js";
+export { RaidOccurrenceQuerySchema, RaidOccurrencePreviewSchema } from "./raidOccurrence.js";
+export type { RaidOccurrenceQuery, RaidOccurrencePreview } from "./raidOccurrence.js";
 export { LootAwardSchema, LootAwardsSchema, LootAwardResetConflictSchema, LootAwardSyncSchema } from "./lootAwards.js";
 export type { LootAward, LootAwardSync } from "./lootAwards.js";
 

@@ -211,7 +211,8 @@ along with the other core decisions and feasibility findings.
 | C-04A.1 | DONE | Add API-only scheduled-run storage and audited legacy deletions. | Committed as `5b47f46`; API regression suite, migration/backup/restore, permissions, old-ledger replay and typecheck passed. |
 | C-04A.2 | DONE | Add API-only storage for explicitly started unscheduled raids. | Committed as `ecd83c2`; API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck passed. |
 | C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
-| C-04B.1 | READY | Add a private manual-run roster capture foundation. | Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed; no player-facing controls or upload until integration is safe. Combined game acceptance and addon version preparation remain pending. |
+| C-04B.1 | DONE | Add a private manual-run roster capture foundation. | Committed as `8a49d5d`; Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed. Combined game acceptance remains pending. |
+| C-04B.2 | READY | Provide an officer-only dated occurrence preview. | Seven focused API regressions, affected build and workspace typecheck passed; server candidate packaged and checked. No in-game transport yet; component version preparation and combined game acceptance remain pending. |
 | C-04B | IN_PROGRESS | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
 | C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
 | C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
@@ -588,7 +589,7 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 ### C-04: scheduled raid attendance and dated loot history
 
-**Status: API storage and private manual-roster capture foundations implemented;
+**Status: API storage, occurrence preview and private manual-roster capture foundations implemented;
 player-facing in-game tracking, sync and website history are not implemented.**
 The current attendance page still counts boss
 snapshots separately and includes unscheduled raids. Do not delete or reset existing
@@ -663,6 +664,34 @@ data to simulate the new behavior.
   built and changed-source hashes checked. No version was bumped, no service was
   deployed and no real SavedVariables were accessed. Actual game acceptance remains
   deferred until the full feature is ready; this candidate is not a release.
+
+#### C-04B.2: dated occurrence preview
+
+- The officer/admin-only `GET /api/raid-history/occurrence?raidTeamId=<uuid>&localDate=YYYY-MM-DD`
+  accepts a raid plan ID and explicit local date. It does not create history. A valid preview copies the
+  plan's schedule, time zone and assigned bench, and resolves exact start and end
+  epochs, including overnight runs. Its SHA-256 fingerprint is a change detector,
+  not an authorization signature; future upload handling must compare the complete
+  trusted snapshot and reject stale edits.
+- A non-raid plan, wrong weekday, invalid time zone or bench, same start/end time,
+  ambiguous or unresolvable local time, plan last changed at/after the start, or an
+  existing **or deleted** run returns an explicit unavailable reason. A skipped
+  daylight-saving time is unresolvable; repeated times are ambiguous, not guessed.
+  Historical sub-minute offsets are also unresolvable because the existing history
+  contract requires whole-minute start epochs.
+  The conservative plan-change rule may also reject an old run after a harmless
+  lineup edit, because the old plan is not versioned. Officers can use later history
+  correction workflows rather than fabricate an old schedule.
+- This endpoint is a prerequisite only: it is not included in desktop/helper sync and
+  cannot yet be selected in game. No scheduled capture, bench credit, upload, loot
+  linkage, new website statistics or historic occurrence generation is implemented.
+  Existing client sync responses remain unchanged.
+- Seven focused API regressions passed, including authorization, history/tombstone
+  handling and existing sync compatibility. The API/shared build and workspace
+  typecheck passed. The remote-server development ZIP was rebuilt; changed source
+  hashes and exclusion of sensitive/generated data were verified. Disposable test
+  services stopped. No deployment, publication, version bump or game acceptance
+  occurred.
 
 #### C-04A.1: API storage foundation
 

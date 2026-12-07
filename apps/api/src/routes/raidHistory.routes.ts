@@ -1,10 +1,17 @@
 import type { FastifyPluginAsync } from "fastify";
 import { ManualRaidHistoryCreateSchema, RaidHistoryCreateSchema, RaidHistoryDeleteSchema, RaidHistoryListQuerySchema,
-  RaidHistoryUpdateSchema } from "@flocksync/shared-types";
+  RaidHistoryUpdateSchema, RaidOccurrenceQuerySchema } from "@flocksync/shared-types";
 import { changeRaidHistory, createManualRaidHistory, createRaidHistory, listRaidHistory,
   listRaidHistoryAudit } from "../services/raidHistory.service.js";
+import { getRaidOccurrencePreview } from "../services/raidOccurrenceLookup.js";
 
 export const raidHistoryRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/raid-history/occurrence", { preHandler: [app.authenticate, app.requireOfficer] }, async (request, reply) => {
+    const query = RaidOccurrenceQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "Invalid raid occurrence query." });
+    return getRaidOccurrencePreview(query.data)
+      ?? reply.code(404).send({ error: "Raid plan not found." });
+  });
   app.get("/raid-history", { preHandler: app.authenticate }, async (request, reply) => {
     const query = RaidHistoryListQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: "Invalid raid history query." });
