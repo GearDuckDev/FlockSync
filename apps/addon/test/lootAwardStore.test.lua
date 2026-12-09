@@ -24,6 +24,11 @@ FlockSyncDB = { databaseResetAt = 0, exportedAt = 500 }
 FlockSyncHelperDB = { isAuthorizedOfficer = true, authorizedCollectorGuild = { name = "Guild", realm = "1" },
     serverTimestamp = 900, lootAwardSync = { status = "AVAILABLE", awards = {} } }
 ns.GetLootSnapshotRoll = function() return raid end
+local historyAwards = {}
+ns.RecordRaidHistoryConfirmedAward = function(value)
+    historyAwards[#historyAwards + 1] = value
+    return true
+end
 local consumed = assert(ns.GetLootConsumedForRaid(raid))
 local contest = assert(ns.CreateLootContest(raid, 42, members, consumed))
 assert(ns.RecordLootContestRoll(contest, "one", 80, 1, 100, members))
@@ -31,6 +36,7 @@ assert(ns.CloseLootContestRoll(contest, members) and contest.status == "WINNER")
 local ok, award = ns.StoreConfirmedLootAward(contest, "One Person")
 assert(ok and award.reservationRevision == 1 and award.snapshotRevision == 2)
 assert(FlockSyncDB.lootAwardQueues.Guild[1].id == award.id and FlockSyncDB.exportedAt == 1000)
+assert(historyAwards[1] == award, "Confirmed reserve deliveries are forwarded to raid-history capture")
 assert(consumed.pick and assert(ns.GetLootConsumedForRaid(raid)).pick, "Pending award consumes locally")
 assert(not ns.StoreConfirmedLootAward(contest, "One Person"), "Delivery cannot be confirmed twice")
 ui.fire("PLAYER_LOGIN")

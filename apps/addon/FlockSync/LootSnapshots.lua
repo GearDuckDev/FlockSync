@@ -60,7 +60,8 @@ function ns.RefreshLootSnapshots()
             source, confirmed = helper, nil
             if not selectedRaid() then selectedId = nil end
         end
-        state.message = #state.raids == 0 and "No locked loot raids were returned."
+        state.message = #state.raids == 0 and
+            "No locked loot raids. In website Loot Drafts, lock a linked draft; then log out, desktop sync, and log in. A schedule alone is not a loot raid."
             or "Select a raid and confirm its sync time before use."
     end
     return state

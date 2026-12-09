@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { HardReserveCreateSchema, type Character, type HardReserve, type LootLockState } from '@flocksync/shared-types';
-import { fetchRoster } from '../../lib/api';
+import { HardReserveCreateSchema, type Character, type HardReserve, type LootLockState, type RaidTeam } from '@flocksync/shared-types';
+import { ApiError, fetchRoster } from '../../lib/api';
+import { fetchSoftReserveSession } from '../../lib/apiSoftReserves';
 import { createHardReserve, fetchHardReserves, removeHardReserve } from '../../lib/apiHardReserves';
 import { cachedName, resolveNames } from '../../lib/wowheadNames';
 import { WowheadLink } from '../WowheadLink';
 import { useLootAwards } from './useLootAwards';
 import { isReserveConsumed } from './lootAwardStatus';
+import { ItemSearch } from './ItemSearch';
+import { HardReserveCharacterOptions } from './HardReserveCharacterOptions';
 
 const field = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm disabled:opacity-50';
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
@@ -15,6 +18,7 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
 }): React.JSX.Element => {
   const [rows, setRows] = useState<HardReserve[]>([]);
   const [roster, setRoster] = useState<Character[]>([]);
+  const [plan, setPlan] = useState<RaidTeam | null>(null);
   const [kind, setKind] = useState<'ROSTER' | 'GUEST'>('ROSTER');
   const [recipient, setRecipient] = useState('');
   const [item, setItem] = useState('');
@@ -29,14 +33,21 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
     setLoading(true);
     setError(null);
     try {
-      const [reserves, characters] = await Promise.all([fetchHardReserves(token, sessionId), fetchRoster(token)]);
+      const [reserves, characters, session] = await Promise.all([
+        fetchHardReserves(token, sessionId), fetchRoster(token),
+        fetchSoftReserveSession(token, sessionId).catch((issue: unknown) => {
+          if (issue instanceof ApiError && issue.status === 404) return null;
+          throw issue;
+        }),
+      ]);
       setRows(reserves);
       setRoster(characters);
+      setPlan(session?.raidTeam ?? null);
       void resolveNames(reserves.map((row) => ({ kind: 'item', id: row.itemId })), () => setNameVersion((n) => n + 1));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load hard reserves.');
     } finally { setLoading(false); }
-  }, [sessionId, token]);
+  }, [sessionId, token, lock]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { onDirty(Boolean(item || recipient || reason)); }, [item, recipient, reason, onDirty]);
 
@@ -72,7 +83,7 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
 
   return <section className="space-y-3 rounded-xl border border-slate-800 p-4">
     <h3 className="font-semibold">Hard reserves</h3>
-    <p className="text-sm text-slate-400">One recipient per item for this raid. Planning only: not synced or enforced in game.</p>
+    <p className="text-sm text-slate-400">One recipient per item for this raid. Lock and sync the raid to use its reserves in game.</p>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     {awards.loading && <p className="text-sm text-slate-400">Loading confirmed award status...</p>}
     {awards.error && <p role="alert" className="text-sm text-red-300">Award status unavailable: {awards.error}</p>}
@@ -88,9 +99,8 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
       {!rows.length && <li className="text-sm text-slate-400">No hard reserves yet.</li>}
     </ul>}
     <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm">Item ID
-        <input className={field} type="number" min="1" max="2147483647" step="1" required disabled={busy}
-          value={item} onChange={(event) => setItem(event.target.value)} />
+      <label className="text-sm">Item
+        <ItemSearch value={item} disabled={busy} onChange={setItem} />
       </label>
       <label className="text-sm">Recipient type
         <select className={field} disabled={busy} value={kind} onChange={(event) => {
@@ -100,8 +110,7 @@ export const HardReservePanel = ({ token, sessionId, onDirty, lock, onChanged }:
       <label className="text-sm">{kind === 'ROSTER' ? 'Roster character' : 'Guest character first and last name'}
         {kind === 'ROSTER' ? <select className={field} required disabled={busy || loading} value={recipient}
           onChange={(event) => setRecipient(event.target.value)}>
-          <option value="">Select a character</option>
-          {roster.map((character) => <option key={character.guid} value={character.guid}>{character.name} ({character.realm})</option>)}
+          <HardReserveCharacterOptions roster={roster} plan={plan} />
         </select> : <input className={field} required maxLength={80} disabled={busy}
           value={recipient} onChange={(event) => setRecipient(event.target.value)} />}
       </label>

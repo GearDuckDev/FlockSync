@@ -59,10 +59,13 @@ export type { AttunementChain, AttunementStep } from "./attunements.js";
 export { AttendanceRecordSchema, LootRecordSchema } from "./ledger.js";
 export type { AttendanceRecord, LootRecord } from "./ledger.js";
 export { RaidHistorySchema, RaidHistoryCreateSchema, RaidHistoryUpdateSchema,
-  LegacyRaidHistorySchema, ManualRaidHistoryCreateSchema, RaidHistoryDeleteSchema,
-  RaidHistoryListQuerySchema, RaidHistoryLootSchema } from "./raidHistory.js";
-export type { RaidHistory, RaidHistoryCreate, RaidHistoryUpdate, RaidHistoryDelete,
-  RaidHistoryListQuery, ManualRaidHistoryCreate } from "./raidHistory.js";
+  LegacyRaidHistorySchema, ManualRaidHistoryCreateSchema, RaidHistoryContentsSchema,
+  RaidHistoryOccurrenceConfirmSchema, RaidHistoryDeleteSchema,
+  RaidHistoryListQuerySchema, RaidHistoryLootSchema, RaidHistorySyncRunSchema,
+  RaidHistorySyncUploadSchema, RaidHistorySyncResponseSchema, RaidHistorySyncResultSchema } from "./raidHistory.js";
+export type { RaidHistory, RaidHistoryContents, RaidHistoryCreate, RaidHistoryUpdate, RaidHistoryDelete,
+  RaidHistoryListQuery, ManualRaidHistoryCreate, RaidHistoryOccurrenceConfirm, RaidHistorySyncRun, RaidHistorySyncUpload,
+  RaidHistorySyncResponse } from "./raidHistory.js";
 export { RaidGuildBindSchema, RaidGuildBindingStatusSchema, RaidOccurrenceQuerySchema,
   RaidOccurrencePreviewSchema, RaidOccurrenceSyncSchema } from "./raidOccurrence.js";
 export type { RaidOccurrenceQuery, RaidOccurrencePreview, RaidOccurrenceSync } from "./raidOccurrence.js";
@@ -171,3 +174,8 @@ export type { SharedKillEntry } from "./killList.js";
 export { groupCharacters, characterGroupKey, type CharacterGroup } from "./characterGroups.js";
 export { KillObservationSchema, KillObservationsSchema, type KillObservation } from "./killObservations.js";
 export { formatRealm, isServerRealm, serverIdFromGuid } from "./realm.js";
+export { ForeverItemManifestSchema, ForeverItemSearchSchema } from "./foreverItems.js";
+export type { ForeverItem } from "./foreverItems.js";
+export { TimezoneSchema, TimezonePreferenceSchema, SetTimezoneSchema } from "./timezone.js";
+export { PlannedLootDraftSchema } from "./lootSessions.js";
+export type { PlannedLootDraft } from "./lootSessions.js";

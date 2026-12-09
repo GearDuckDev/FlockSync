@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LootLockState, LootSessionDraft, LootSessionDraftInput } from '@flocksync/shared-types';
+import type { LootLockState, LootSessionDraft, LootSessionDraftInput, PlannedLootDraft } from '@flocksync/shared-types';
 import { useAuth } from './AuthContext';
+import { useTimezone } from './TimezoneContext';
 import { LootDraftForm } from './components/loot/LootDraftForm';
+import { PlannedLootDraftForm } from './components/loot/PlannedLootDraftForm';
 import { HardReservePanel } from './components/loot/HardReservePanel';
 import { RaidPlanLink } from './components/loot/RaidPlanLink';
-import { createLootDraft, fetchLootDrafts, updateLootDraft } from './lib/apiLootSessions';
+import { createPlannedLootDraft, fetchLootDrafts, updateLootDraft } from './lib/apiLootSessions';
+import { formatTimestamp } from './lib/timezone';
 import { changeLootLock, fetchLootLock } from './lib/apiLootLocks';
 
 const pageSize = 20;
 
 export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => void }): React.JSX.Element => {
   const { token } = useAuth();
+  const { timezone } = useTimezone();
   const [rows, setRows] = useState<LootSessionDraft[]>([]);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<LootSessionDraft | null>(null);
@@ -95,9 +99,8 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
     setError(null);
     setNotice(null);
     try {
-      const result = selected
-        ? await updateLootDraft(token, selected, input, reason, lock?.status === 'LOCKED' ? lock.revision : undefined)
-        : await createLootDraft(token, input);
+      if (!selected) throw new Error('Select a draft to edit.');
+      const result = await updateLootDraft(token, selected, input, reason, lock?.status === 'LOCKED' ? lock.revision : undefined);
       setSelected(result);
       setFormKey((key) => key + 1);
       setFormDirty(false);
@@ -107,6 +110,16 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
       busy.current = false;
       setSaving(false);
     }
+    await load(offset);
+  };
+  const create = async (input: PlannedLootDraft): Promise<void> => {
+    if (!token || busy.current) throw new Error('Sign in and wait for any active save.');
+    busy.current = true; setSaving(true); setError(null); setNotice(null); generation.current++;
+    try {
+      const result = await createPlannedLootDraft(token, input);
+      setSelected(result); setFormKey((key) => key + 1); setFormDirty(false);
+      setNotice('Loot raid and hard reserves saved.'); refreshLock();
+    } finally { busy.current = false; setSaving(false); }
     await load(offset);
   };
   const transition = async (action: 'lock' | 'reopen' | 'archive'): Promise<void> => {
@@ -132,7 +145,7 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Loot Drafts</h2>
-        <p className="text-sm text-slate-400">Officer planning. Locked snapshots are not yet synced or enforced in game.</p>
+        <p className="text-sm text-slate-400">Officer planning. Locked snapshots are available to authorized collectors after desktop sync and login.</p>
       </div>
       {error && <p role="alert" className="rounded bg-red-950 p-3 text-red-300">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-300">{notice}</p>}
@@ -154,19 +167,24 @@ export const LootSessionsPage = ({ onDirty }: { onDirty: (dirty: boolean) => voi
           <li key={session.id}>
             <button type="button" disabled={saving} onClick={() => choose(session)}
               className="w-full rounded-md border border-slate-700 px-3 py-2 text-left text-sm hover:bg-slate-800 disabled:opacity-50">
-              <strong>{session.name}</strong> — {session.instanceName} — {new Date(session.scheduledAt * 1000).toISOString().replace('T', ' ').slice(0, 19)} UTC — draft r{session.revision}
+              <strong>{session.name}</strong> — {session.instanceName} — {formatTimestamp(session.scheduledAt, timezone)} ({timezone}) — draft r{session.revision}
             </button>
           </li>
         ))}
       </ul>
       {selected && <div className="space-y-2">
         <p>Loot status: {lock ? `${lock.status} · snapshot revision ${lock.revision}` : 'loading…'}</p>
-        <div className="flex gap-2">
-          <button type="button" disabled={!lock || saving} onClick={() => void transition(lock?.status === 'LOCKED' ? 'reopen' : 'lock')}> {lock?.status === 'LOCKED' ? 'Reopen' : 'Lock'} </button>
-          <button type="button" disabled={!lock || saving} onClick={() => void transition('archive')}>Archive loot raid</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!lock || saving}
+            className="rounded-md border border-indigo-500 bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => void transition(lock?.status === 'LOCKED' ? 'reopen' : 'lock')}>{lock?.status === 'LOCKED' ? 'Reopen' : 'Lock'}</button>
+          <button type="button" disabled={!lock || saving}
+            className="rounded-md border border-red-900 bg-slate-950 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => void transition('archive')}>Archive loot raid</button>
         </div>
       </div>}
-      <LootDraftForm key={formKey} session={selected} saving={saving || Boolean(selected && !lock)} onDirty={setFormDirty} onSave={save} />
+      {selected ? <LootDraftForm key={formKey} session={selected} saving={saving || !lock} onDirty={setFormDirty} onSave={save} />
+        : token && <PlannedLootDraftForm key={formKey} token={token} saving={saving} onDirty={setFormDirty} onSave={create} />}
       {selected && token && lock && <RaidPlanLink key={`plan-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setPlanDirty} lock={lock} onChanged={refreshLock} />}
       {selected && token && lock && <HardReservePanel key={`hard-${selected.id}-${reserveKey}`} token={token} sessionId={selected.id} onDirty={setReserveDirty} lock={lock} onChanged={refreshLock} />}
     </section>

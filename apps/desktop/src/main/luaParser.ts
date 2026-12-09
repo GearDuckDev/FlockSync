@@ -7,6 +7,7 @@ import { normalizeGearGoals, normalizeProfessions } from './luaProfessions';
 import { normalizeAttunements, normalizeLedger } from './luaLedger';
 import { sharedKillsFromLua } from './luaKillList';
 import { lootAwardsFromLua } from './luaLootAwards';
+import { raidHistoryFromLua } from './luaRaidHistory';
 
 export type ParseResult =
   | { ok: true; payload: OfficerSyncPayload }
@@ -80,6 +81,8 @@ export const parseFlockSyncLua = (source: string): ParseResult => {
   if (characters.length === 0) return { ok: false, error: 'No tracked characters in FlockSyncDB yet' };
   const awards = lootAwardsFromLua(db);
   if (!awards.ok) return awards;
+  const raidHistory = raidHistoryFromLua(db);
+  if ('error' in raidHistory) return { ok: false, error: raidHistory.error };
 
   const result = OfficerSyncPayloadSchema.safeParse({
     addonVersion: db.addonVersion,
@@ -90,6 +93,7 @@ export const parseFlockSyncLua = (source: string): ParseResult => {
     ...sharedKillsFromLua(db),
     ...normalizeLedger(db.guildLedger),
     ...(awards.awards === undefined ? {} : { lootAwards: awards.awards }),
+    ...(raidHistory.raidHistory === undefined ? {} : { raidHistory: raidHistory.raidHistory }),
   });
   if (!result.success) {
     const issues = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).slice(0, 5);

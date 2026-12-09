@@ -52,10 +52,12 @@ function ns.BuildLootSnapshotsPanel(parent)
     panel:SetAllPoints(parent)
     panel.status = ns.AddPanelText(panel, "GameFontHighlightSmall", 410)
     panel.status:SetPoint("TOPLEFT", 18, -6)
+    panel.status:SetHeight(76)
+    panel.status:SetJustifyV("TOP")
     panel.selection = ns.AddPanelText(panel, "GameFontNormalSmall", 410)
-    panel.selection:SetPoint("TOPLEFT", 18, -40)
+    panel.selection:SetPoint("TOPLEFT", 18, -86)
     panel.list = ns.CreateScrollList(panel, {
-        top = -78, bottom = 48, rowHeight = 50, rowCount = 5,
+        top = -112, bottom = 48, rowHeight = 50, rowCount = 4,
         createRow = createRow, bindRow = bindRow,
     })
     panel.manage = ns.AddPanelButton(panel, "Manage rolls", 120, function()

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   LootSessionDraftInputSchema, LootSessionDraftSchema, LootSessionDraftUpdateSchema,
-  type LootSessionDraft, type LootSessionDraftInput
+  PlannedLootDraftSchema, type PlannedLootDraft, type LootSessionDraft, type LootSessionDraftInput
 } from '@flocksync/shared-types';
 import { request } from './api';
 
@@ -11,6 +11,11 @@ export const fetchLootDrafts = async (token: string, offset: number): Promise<Lo
 export const createLootDraft = async (token: string, input: LootSessionDraftInput): Promise<LootSessionDraft> =>
   LootSessionDraftSchema.parse(await request('/api/loot/sessions', {
     method: 'POST', body: JSON.stringify(LootSessionDraftInputSchema.parse(input))
+  }, token));
+
+export const createPlannedLootDraft = async (token: string, input: PlannedLootDraft): Promise<LootSessionDraft> =>
+  LootSessionDraftSchema.parse(await request('/api/loot/sessions/planned', {
+    method: 'POST', body: JSON.stringify(PlannedLootDraftSchema.parse(input))
   }, token));
 
 export const updateLootDraft = async (

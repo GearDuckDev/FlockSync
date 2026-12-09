@@ -16,6 +16,7 @@ import { checkGearSync } from "./gearSyncChecks.mjs";
 
 test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", async () => {
   const baseline = await readFile(new URL("../drizzle/0000_production_baseline.sql", import.meta.url), "utf8");
+  const migrationCount = JSON.parse(await readFile(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8")).entries.length;
   for (const legacy of [false, true]) {
     const db = new Database(":memory:");
     try {
@@ -36,7 +37,7 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
       }
       migrateDatabase(db);
       migrateDatabase(db);
-      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 17);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, migrationCount);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_sessions").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_awards").get().n, 0);
@@ -68,6 +69,7 @@ test("upgrading a prior loot-branch database preserves drafts and adopts main mi
   try {
     const source = new URL("../drizzle/", import.meta.url);
     const journal = JSON.parse(await readFile(new URL("meta/_journal.json", source), "utf8"));
+    const migrationCount = journal.entries.length;
     journal.entries = journal.entries.slice(0, 4);
     await mkdir(join(directory, "meta"));
     await writeFile(join(directory, "meta", "_journal.json"), JSON.stringify(journal));
@@ -87,7 +89,7 @@ test("upgrading a prior loot-branch database preserves drafts and adopts main mi
       .run("audit", "kept", 1, "officer", "Officer", "CREATED", "Draft created", null, "{}", 100);
     migrateDatabase(db);
     migrateDatabase(db);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 18);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, migrationCount + 1);
     assert.equal(db.prepare("SELECT name FROM loot_sessions WHERE id = ?").get("kept").name, "Raid");
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 1);
     assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));

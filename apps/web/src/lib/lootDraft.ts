@@ -1,4 +1,5 @@
 import { LootSessionDraftInputSchema, type LootSessionDraft, type LootSessionDraftInput } from '@flocksync/shared-types';
+import { localDateTimeInput, parseLocalDateTime } from './timezone';
 
 export interface LootDraftFormState {
   name: string;
@@ -18,24 +19,21 @@ export const newLootDraft = (): LootDraftFormState => ({
   reason: '',
 });
 
-export const editLootDraft = (session: LootSessionDraft): LootDraftFormState => ({
+export const editLootDraft = (session: LootSessionDraft, timezone = 'UTC'): LootDraftFormState => ({
   name: session.name,
   instanceName: session.instanceName,
-  scheduledUtc: new Date(session.scheduledAt * 1000).toISOString().slice(0, 19),
+  scheduledUtc: localDateTimeInput(session.scheduledAt, timezone),
   tiers: session.tiers.map((tier) => ({ name: tier.name, picks: String(tier.picks) })),
   reason: '',
 });
 
-export const parseLootDraft = (form: LootDraftFormState): LootSessionDraftInput => {
-  const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(form.scheduledUtc)
-    ? new Date(`${form.scheduledUtc}Z`) : new Date(Number.NaN);
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 16) !== form.scheduledUtc.slice(0, 16)) {
-    throw new Error('Enter a valid raid date and time in UTC.');
-  }
+export const parseLootDraft = (form: LootDraftFormState, timezone = 'UTC', original?: LootSessionDraft): LootSessionDraftInput => {
+  const scheduledAt = original && form.scheduledUtc === localDateTimeInput(original.scheduledAt, timezone)
+    ? original.scheduledAt : parseLocalDateTime(form.scheduledUtc, timezone);
   const result = LootSessionDraftInputSchema.safeParse({
     name: form.name,
     instanceName: form.instanceName,
-    scheduledAt: date.getTime() / 1000,
+    scheduledAt,
     tiers: form.tiers.map((tier) => ({ name: tier.name, picks: Number(tier.picks) })),
   });
   if (!result.success) {

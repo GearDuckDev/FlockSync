@@ -1,6 +1,7 @@
 local ui = assert(loadfile("apps/addon/test/helpers/ui.lua"))()
 local ns, guild, officer, now = {}, "Guild", true, 1000
-local player, inRaid = "Player-1-0001", true
+local player, inRaid, inInstance = "Player-1-0001", true, true
+local instanceType = "raid"
 local data = {
     { guid = "Player-1-0001", name = "Officer Person-Realm", online = true },
     { guid = "Player-1-0002", name = nil, online = nil },
@@ -11,11 +12,14 @@ function GetUnitName(unit) return entry(unit).name end
 function UnitIsConnected(unit) return entry(unit).online end
 function GetNumGroupMembers() return #data end
 function IsInRaid() return inRaid end
+function IsInInstance() return inInstance, instanceType end
+function GetInstanceInfo() return "Molten Core" end
 function GetServerTime() return now end
 ns.CurrentGuildName = function() return guild end
 ns.IsPlayerOfficer = function() return officer end
 ns.IsOwnGuildEvent = function(_, unit) return unit == nil or unit == "player" end
-for _, name in ipairs({ "LootRollAdapter", "RaidHistoryStore", "RaidHistoryCapture" }) do
+for _, name in ipairs({ "LootRollAdapter", "RaidHistoryStore", "RaidHistoryCapture",
+    "RaidHistoryScheduled", "RaidHistoryLootCapture" }) do
     assert(loadfile("apps/addon/FlockSync/" .. name .. ".lua"))("FlockSync", ns)
 end
 FlockSyncDB = {}
@@ -32,6 +36,22 @@ local ok, run = ns.StartManualRaidHistory(" Molten Core ")
 assert(ok and run.instanceName == "Molten Core" and #run.rosterGuids == 2)
 assert(run.rosterGuids[2] == "Player-1-0002", "Disconnected group members count")
 assert(not ns.StartManualRaidHistory("Other"), "Only one local run can be active")
+assert(ns.RecordRaidHistoryGameLoot({
+    itemId = 123, itemLink = "|Hitem:123|h[Test]|h", recipientGuid = "Player-1-0002",
+    recipientName = "Member", instanceName = "Molten Core", timestamp = now,
+}))
+assert(run.loot[1].source == "GAME_LOOT" and run.loot[1].recipientGuid == "Player-1-0002")
+assert(ns.RecordRaidHistoryConfirmedAward({
+    id = "controller:award:1", itemId = 124, recipientGuid = "Player-1-0002",
+    recipientName = "Member", timestamp = now,
+}))
+assert(run.loot[2].source == "CONFIRMED_AWARD" and run.loot[2].itemLink == "")
+assert(not ns.RecordRaidHistoryGameLoot({
+    itemId = 123, itemLink = "", recipientGuid = "", recipientName = "Member",
+    instanceName = "Other Raid", timestamp = now,
+}), "Loot from another instance must not enter this run")
+assert(run.status == "PAUSED" and #run.loot == 2, "Instance changes pause without losing captured loot")
+assert(ns.ResumeRaidHistory())
 data = {
     { guid = "Player-1-0001", name = "Officer Person-Realm", online = true },
     { guid = "Player-1-0003", name = "New Person-Realm", online = true },
@@ -68,6 +88,7 @@ data[2] = { guid = "Player-1-0005", name = "Last Person-Realm", online = false }
 now = 1002
 assert(ns.FinishRaidHistory())
 assert(#run.rosterGuids == 4 and run.status == "COMPLETED" and run.endedAt == now)
+assert(#run.loot == 2, "Completed runs preserve captured loot")
 assert(FlockSyncDB.raidHistoryCapture.completed[1] == run and not FlockSyncDB.raidHistoryCapture.active)
 now = 1003
 local started, resetRun = ns.StartManualRaidHistory("Molten Core")
@@ -118,4 +139,38 @@ data = { { guid = player }, { guid = player } }
 assert(not ns.StartManualRaidHistory("Test"), "Duplicate live roster GUIDs must fail closed")
 data = { { guid = "Player-1-other" } }
 assert(not ns.StartManualRaidHistory("Test"), "A missing controller must fail closed")
+
+now, inRaid, inInstance, instanceType = 3000, true, true, "raid"
+player = "Player-1-0001"
+data = { { guid = player } }
+FlockSyncDB = {}
+ns.Snapshot = { origin = "helper" }
+local occurrence = {
+    raidTeamId = "123e4567-e89b-42d3-a456-426614174000", localDate = "1970-01-01",
+    status = "AVAILABLE", scheduledAt = 2900, endsAt = 3100, planUpdatedAt = 2800,
+    schedule = {
+        name = "Molten Core", instanceName = "Molten Core", scheduledDay = "THU",
+        startTime = "00:48", endTime = "01:48", timezone = "UTC",
+    },
+    benchGuids = {}, snapshotHash = string.rep("a", 64),
+}
+FlockSyncHelperDB = {
+    isAuthorizedOfficer = true, authorizedCollectorGuild = { name = guild },
+    serverTimestamp = now, raidOccurrenceSync = { status = "AVAILABLE", occurrences = { occurrence } },
+}
+ns.GetSnapshotSource = function() return FlockSyncHelperDB end
+assert(ns.GetRaidHistoryOccurrences()[1] == occurrence)
+local scheduledOk, scheduledRun = ns.StartScheduledRaidHistory(occurrence)
+assert(scheduledOk and scheduledRun.kind == "SCHEDULED"
+    and scheduledRun.occurrence.snapshotHash == occurrence.snapshotHash,
+    tostring(scheduledRun))
+assert(not ns.StartScheduledRaidHistory(occurrence), "A second active run is not allowed")
+assert(ns.FinishRaidHistory())
+assert(not ns.StartScheduledRaidHistory(occurrence), "A completed local occurrence cannot be recaptured")
+FlockSyncDB.raidHistoryCapture.completed = {}
+FlockSyncHelperDB.serverTimestamp = now - 86401
+assert(not ns.StartScheduledRaidHistory(occurrence), "Stale occurrence previews cannot start runs")
+FlockSyncHelperDB.serverTimestamp = now
+FlockSyncHelperDB.raidOccurrenceSync.occurrences[1].snapshotHash = "invalid"
+assert(not ns.StartScheduledRaidHistory(occurrence), "Forged/stale preview snapshots cannot start runs")
 print("Manual raid history capture regressions passed")

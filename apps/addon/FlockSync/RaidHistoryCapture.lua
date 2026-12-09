@@ -63,9 +63,14 @@ local function pause(run, reason)
     print("FlockSync: Raid tracking paused: " .. reason .. " The local record was preserved.")
 end
 
-function ns.StartManualRaidHistory(instanceName)
-    if not ns.RaidHistoryText(instanceName, 80) then return false, "An instance name is required." end
-    instanceName = instanceName:match("^%s*(.-)%s*$")
+function ns.StartRaidHistoryRun(kind, details)
+    if type(details) ~= "table" or (kind ~= "MANUAL" and kind ~= "SCHEDULED")
+        or (kind == "MANUAL" and (not ns.RaidHistoryText(details.instanceName, 80)
+            or details.occurrence ~= nil))
+        or (kind == "SCHEDULED" and (details.instanceName ~= nil
+            or not ns.IsValidRaidHistoryOccurrence(details.occurrence))) then
+        return false, "Raid tracking details are invalid."
+    end
     local guild, guid, reason = identity()
     if not guild then return false, reason end
     local now, reset, timeError = nowAndReset()
@@ -82,12 +87,31 @@ function ns.StartManualRaidHistory(instanceName)
     if #id > 128 then return false, "The local raid ID is too long." end
     for _, run in ipairs(store.completed) do
         if run.id == id then return false, "The local raid ID already exists." end
+        if kind == "SCHEDULED" and run.kind == kind
+            and run.occurrence.raidTeamId == details.occurrence.raidTeamId
+            and run.occurrence.localDate == details.occurrence.localDate then
+            return false, "This scheduled occurrence is already captured locally; sync or review it first."
+        end
     end
-    local run = { id = id, kind = "MANUAL", guildName = guild, controllerGuid = guid,
-        instanceName = instanceName, startedAt = now, resetAt = reset,
-        status = "ACTIVE", rosterGuids = members }
+    store.version = 2
+    local run = {
+        id = id, kind = kind, guildName = guild, controllerGuid = guid,
+        instanceName = details.instanceName, occurrence = details.occurrence,
+        startedAt = now, resetAt = reset, status = "ACTIVE", rosterGuids = members, loot = {}
+    }
     store.sequence, store.active = sequence, run
     return true, run
+end
+
+function ns.StartManualRaidHistory(instanceName)
+    if not ns.RaidHistoryText(instanceName, 80) then return false, "An instance name is required." end
+    local inInstance, instanceType = IsInInstance()
+    if not IsInRaid() or not inInstance or instanceType ~= "raid" then
+        return false, "Join a raid group and enter a raid instance before starting an unscheduled run."
+    end
+    return ns.StartRaidHistoryRun("MANUAL", {
+        instanceName = instanceName:match("^%s*(.-)%s*$")
+    })
 end
 
 function ns.ResumeRaidHistory()
@@ -100,6 +124,20 @@ function ns.ResumeRaidHistory()
     local members, rosterError = readRoster(run.rosterGuids)
     if not members then return false, rosterError end
     run.rosterGuids, run.status, run.pauseReason = members, "ACTIVE", nil
+    return true, run
+end
+
+function ns.PauseRaidHistory()
+    local store, reason = ns.GetRaidHistoryStore(false)
+    if not store then return false, reason or "No local raid is active." end
+    local run = store.active
+    if not run or run.status ~= "ACTIVE" then return false, "No local raid is active." end
+    local allowed, errorMessage = permitted(run)
+    if not allowed then
+        pause(run, errorMessage)
+        return false, errorMessage
+    end
+    pause(run, "Paused by the officer.")
     return true, run
 end
 
@@ -117,8 +155,14 @@ function ns.FinishRaidHistory()
         run.rosterGuids = members
     end
     run.status, run.pauseReason, run.endedAt = "COMPLETED", nil, now
+    run.loot = run.loot or {}
     store.completed[#store.completed + 1], store.active = run, nil
     return true, run
+end
+
+function ns.GetRaidHistoryCaptureState()
+    local store = ns.GetRaidHistoryStore(false)
+    return store and store.active, store and store.completed or {}
 end
 
 local function capture()

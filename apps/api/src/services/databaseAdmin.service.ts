@@ -10,7 +10,7 @@ import {
   lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
   lootLockStates, lootLockHistory, lootAwards,
   characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations,
-  raidHistory, raidHistoryAudit, legacyLedgerTombstones, raidGuildBindings
+  raidHistory, raidHistoryAudit, legacyLedgerTombstones, raidGuildBindings, raidOccurrenceIssued
 } from "../db/schema.js";
 import { migrateDatabase } from "../db/migrate.js";
 import { env } from "../config/env.js";
@@ -178,6 +178,7 @@ export const wipeDatabase = () => runExclusive(async () => {
       transaction.delete(lootHistory).run();
       transaction.delete(officerTasks).run();
       transaction.delete(raidGuildBindings).run();
+      transaction.delete(raidOccurrenceIssued).run();
       transaction.delete(raidTeams).run();
       transaction.delete(playerAliases).run();
       transaction.delete(deletedCharacters).run();

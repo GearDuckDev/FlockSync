@@ -19,6 +19,8 @@ import { availableLootSync } from "./lootSync.service.js";
 import { listLootAwards, uploadLootAwards } from "./lootAwards.service.js";
 import { availableRaidOccurrenceSync } from "./raidOccurrenceSync.js";
 import { RaidGuildConflict } from "./raidGuild.service.js";
+import { syncRaidHistoryRuns } from "./raidHistorySync.service.js";
+import type { RaidHistorySyncResponse } from "@flocksync/shared-types";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -87,10 +89,12 @@ export const processOfficerSync = async (
   actor: AuthUser,
   includeLootSnapshots: boolean,
   includeLootAwards: boolean,
-  includeRaidOccurrences: boolean
+  includeRaidOccurrences: boolean,
+  includeRaidHistory: boolean
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
+  let raidHistorySync: RaidHistorySyncResponse | undefined;
   db.transaction((transaction) => {
     const knownGuild = transaction.select().from(guildIdentity).get();
     if (knownGuild && payload.collectorGuild && knownGuild.name !== payload.collectorGuild.name) {
@@ -210,6 +214,10 @@ export const processOfficerSync = async (
       .filter((record) => databaseResetAt === 0 || record.timestamp > databaseResetAt));
     upsertAttendance(transaction, (payload.attendanceHistory ?? [])
       .filter((record) => databaseResetAt === 0 || record.timestamp > databaseResetAt));
+    if (includeRaidHistory && payload.raidHistory) {
+      raidHistorySync = syncRaidHistoryRuns(transaction, payload.raidHistory.runs,
+        payload.collectorGuild?.name, actor, databaseResetAt, now);
+    }
   });
 
   // Auto-staled characters are excluded: the addon revives them itself on login.
@@ -243,6 +251,7 @@ export const processOfficerSync = async (
       : { status: "UNAVAILABLE" as const,
         reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const }
     } : {}),
+    ...(includeRaidHistory && raidHistorySync ? { raidHistorySync } : {}),
     ...buildGuildSnapshot()
   };
 };

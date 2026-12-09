@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
-import type { RaidDeleteDecision, RaidLootLink, RaidTeamInput, Role } from '@flocksync/shared-types';
+import { TimezoneSchema, type RaidDeleteDecision, type RaidLootLink, type RaidTeamInput, type Role } from '@flocksync/shared-types';
 import { ApiError, createRaid, deleteRaid, fetchRaidLootLinks, updateRaid } from './lib/api';
 import { humanKeyByGuid, buildHumans } from './lib/humans';
 import { emptyTeam, fitToSize, placeInSlot, placeOnBench, removeFromTeam } from './lib/teamBuilder';
 import { classInfo } from './lib/wow';
 import { useAuth } from './AuthContext';
+import { useTimezone } from './TimezoneContext';
 import type { DashboardData } from './hooks/useDashboardData';
 import { RoleBadge } from './components/Badges';
 import { TeamSettings } from './components/team/TeamSettings';
@@ -22,9 +23,10 @@ const toInput = (t: RaidTeamInput): RaidTeamInput => ({
 
 export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canManage: boolean }): React.JSX.Element => {
   const { token } = useAuth();
+  const { timezone } = useTimezone();
   const { roster, raids, setRaids, handleError } = data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editableDraft, setDraft] = useState<RaidTeamInput>(emptyTeam);
+  const [editableDraft, setDraft] = useState<RaidTeamInput>(() => ({ ...emptyTeam(), timezone }));
   const selectedTeam = raids.find((team) => team.id === selectedId);
   const draft = canManage ? editableDraft : selectedTeam ?? emptyTeam();
   const [armed, setArmed] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canM
   const load = (id: string | null): void => {
     const team = raids.find((r) => r.id === id);
     setSelectedId(team ? team.id : null);
-    setDraft(team ? toInput(team) : emptyTeam());
+    setDraft(team ? toInput(team) : { ...emptyTeam(), timezone });
     setArmed(null);
     setNotice(null);
     setDeleteLinks(null);
@@ -58,6 +60,7 @@ export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canM
     if (!token) return;
     setBusy(true);
     try {
+      if (!TimezoneSchema.safeParse(draft.timezone).success) throw new Error('Choose a valid schedule time zone, such as America/New_York.');
       let saved;
       try { saved = selectedId ? await updateRaid(token, selectedId, draft) : await createRaid(token, draft); }
       catch (err) {

@@ -1,12 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
   LootSessionDraftInputSchema, LootSessionDraftUpdateSchema,
-  LootSessionIdParamsSchema, LootSessionListQuerySchema
+  LootSessionIdParamsSchema, LootSessionListQuerySchema, PlannedLootDraftSchema
 } from "@flocksync/shared-types";
 import {
   createLootSession, getLootSession, getLootSessionHistory,
   listLootSessions, updateLootSession
 } from "../services/lootSessions.service.js";
+import { createPlannedLootDraft } from "../services/plannedLootDraft.service.js";
 
 export const lootSessionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
@@ -24,6 +25,15 @@ export const lootSessionsRoutes: FastifyPluginAsync = async (app) => {
     const session = createLootSession(body.data, request.user);
     request.log.info({ event: "loot_session_created", sessionId: session.id, by: request.user.id });
     return reply.code(201).send(session);
+  });
+
+  app.post("/loot/sessions/planned", async (request, reply) => {
+    const body = PlannedLootDraftSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "Invalid planned loot draft or hard reserves." });
+    const result = createPlannedLootDraft(body.data, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    request.log.info({ event: "loot_session_created", sessionId: result.session.id, by: request.user.id });
+    return reply.code(201).send(result.session);
   });
 
   app.get("/loot/sessions/:id", async (request, reply) => {

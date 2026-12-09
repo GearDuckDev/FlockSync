@@ -74,6 +74,11 @@ until WoW is closed, verifies the official download, keeps a backup in
 - Complete a first-time walkthrough to choose your role, main, and feature toggles.
 - Share gear, roles/off-spec, availability, lockouts, professions, goals, and attunements.
 - View returned raid assignments and standby placement.
+- Click scheduled raids to inspect their roster, groups, roles and bench.
+- Select locked loot raids and run tiered reserve rolls with officer confirmation.
+- Explicitly track scheduled or unscheduled raids, then sync their attendance
+  and loot history through Desktop. See the current release notes for setup
+  and outstanding multiplayer validation.
 - Search guild crafters, see relevant crafting/goal tooltip lines, and find matching goals.
 - Use officer invite tools, subject to WoW's normal group/leadership restrictions.
 - Open Features with `/fs`; open Options with `/fs options` or minimap right-click.

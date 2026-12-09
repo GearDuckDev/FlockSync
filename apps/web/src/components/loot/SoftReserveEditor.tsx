@@ -6,6 +6,7 @@ import { cachedName, resolveNames } from '../../lib/wowheadNames';
 import { WowheadLink } from '../WowheadLink';
 import { useLootAwards } from './useLootAwards';
 import { isReserveConsumed } from './lootAwardStatus';
+import { ItemSearch } from './ItemSearch';
 
 const field = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm disabled:opacity-50';
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
@@ -93,9 +94,10 @@ export const SoftReserveEditor = ({ token, user, initial, roster, onDirty }: {
   };
   return <section className="space-y-3 rounded-xl border border-slate-800 p-4">
     <h3 className="font-semibold">{data.session.name} — {data.session.instanceName}</h3>
-    <p className="text-sm text-slate-400">Live plan: {data.raidTeam?.name ?? 'unavailable'}. Lineup and bench can reserve; picks are not yet used in game.</p>
+    <p className="text-sm text-slate-400">Live plan: {data.raidTeam?.name ?? 'unavailable'}. Lineup and bench can reserve; lock and sync the raid to use picks in game.</p>
     <p className="text-sm text-slate-400">Confirmed deliveries appear after the controller logs out and syncs. Refresh this page to see them.</p>
     <p className="text-sm text-slate-400">Any signed-in account can add picks for the lineup. Only their author or an officer can change or remove them.</p>
+    <p className="text-sm text-slate-400">All item picks are optional; leave any or all tiers empty if you do not want to reserve anything.</p>
     <p className="text-sm">Loot status: {lock ? `${lock.status} · snapshot revision ${lock.revision}` : 'loading…'}</p>
     {lock?.status === 'LOCKED' && <div>
       <h4 className="font-semibold">Locked hard reserves</h4>
@@ -146,9 +148,9 @@ export const SoftReserveEditor = ({ token, user, initial, roster, onDirty }: {
           {data.session.tiers.map((tier) => <option key={tier.name} value={tier.name}>{tier.name} ({tier.picks} picks)</option>)}
         </select>
       </label>
-      <label className="text-sm">Item ID
-        <input className={field} type="number" min="1" max="2147483647" step="1" required disabled={busy || !data.raidTeam}
-          value={item} onChange={(event) => { setItem(event.target.value); onDirty(Boolean(editing || event.target.value)); }} />
+      <label className="text-sm">Item
+        <ItemSearch value={item} disabled={busy || !data.raidTeam}
+          onChange={(value) => { setItem(value); onDirty(Boolean(editing || value)); }} />
       </label>
       <div className="flex gap-2">
         <button className={button} type="submit" disabled={busy || !data.raidTeam}>{editing ? 'Save pick' : 'Add soft reserve'}</button>

@@ -7,6 +7,7 @@ ns.Snapshot = {
     goalsByItem = {},
     upcomingRaids = {},
     craftersIndex = {},
+    raidOccurrenceSync = nil,
     serverTimestamp = 0,
     origin = nil,
 }
@@ -73,6 +74,7 @@ rebuild = function(source, origin)
     snapshot.goalsByItem = {}
     snapshot.upcomingRaids = {}
     snapshot.craftersIndex = {}
+    snapshot.raidOccurrenceSync = source.raidOccurrenceSync
     snapshot.serverTimestamp = source.serverTimestamp or 0
     snapshot.origin = origin
 

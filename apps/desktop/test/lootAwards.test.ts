@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OfficerSyncPayloadSchema } from '@flocksync/shared-types';
+import { OfficerSyncPayloadSchema, RaidHistorySyncUploadSchema } from '@flocksync/shared-types';
 import { apiSync } from '../src/main/apiClient';
 import { lootAwardsFromLua } from '../src/main/luaLootAwards';
 
@@ -9,6 +9,12 @@ const award = {
   reservationId: '00000000-0000-4000-8000-000000000002', reservationRevision: 1,
   kind: 'SOFT', itemId: 42, recipientGuid: 'one', recipientName: 'One Person',
   controllerGuid: 'one', timestamp: 100,
+};
+
+const character = {
+  guid: 'one', name: 'One Person', realm: 'Realm', classId: 1, level: 60, isActive: true,
+  role: { primaryRole: 'DPS', offSpecEnabled: false, updatedAt: 100 },
+  gear: { items: [], updatedAt: 100 }, lastSeenAt: 100,
 };
 
 test('Lua award queues reject malformed and sparse current-guild lists without dropping data', () => {
@@ -21,26 +27,48 @@ test('Lua award queues reject malformed and sparse current-guild lists without d
   assert.equal(lootAwardsFromLua({ lootAwardQueues: { Guild: [award] } }).ok, false);
 });
 
-test('pending awards require complete exact server acknowledgement', async () => {
-  const character = {
-    guid: 'one', name: 'One Person', realm: 'Realm', classId: 1, level: 60, isActive: true,
-    role: { primaryRole: 'DPS', offSpecEnabled: false, updatedAt: 100 },
-    gear: { items: [], updatedAt: 100 }, lastSeenAt: 100,
+test('raid-history acknowledgements are required even when there are no pending loot awards', async () => {
+  const run = {
+    clientId: 'controller:100:1', controllerGuid: 'one', startedAt: 100, endedAt: 200,
+    rosterGuids: ['one'], loot: [], kind: 'MANUAL', instanceName: 'Example',
   };
+  const payload = OfficerSyncPayloadSchema.parse({
+    addonVersion: 'test', exportedAt: 200, officerCharacter: character, characters: [character],
+    collectorGuild: { name: 'Guild', realm: 'Realm' },
+    raidHistory: RaidHistorySyncUploadSchema.parse({ runs: [run] }),
+  });
+  const oldFetch = globalThis.fetch;
+  try {
+    let response: Record<string, unknown> = { culledCharacterGuids: [], serverTimestamp: 200 };
+    globalThis.fetch = async () => new Response(JSON.stringify(response), { status: 200 });
+    const missing = await apiSync('http://127.0.0.1', 'test', payload);
+    assert.equal(missing.ok, false);
+    if (!missing.ok) assert.match(missing.error, /acknowledge every raid history run/u);
+    response = { ...response, raidHistorySync: { results: [
+      { clientId: run.clientId, status: 'ACCEPTED' },
+    ] } };
+    const acknowledged = await apiSync('http://127.0.0.1', 'test', payload);
+    assert.equal(acknowledged.ok, true, JSON.stringify(acknowledged));
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
+test('pending awards require complete exact server acknowledgement', async () => {
   const payload = OfficerSyncPayloadSchema.parse({
     addonVersion: 'test', exportedAt: 100, officerCharacter: character, characters: [character],
     collectorGuild: { name: 'Guild', realm: 'Realm' }, lootAwards: [award],
   });
   const oldFetch = globalThis.fetch;
   try {
-    let response: unknown = { culledCharacterGuids: [], serverTimestamp: 100 };
+    let response: Record<string, unknown> = { culledCharacterGuids: [], serverTimestamp: 100 };
     globalThis.fetch = async () => new Response(JSON.stringify(response), { status: 200 });
     assert.equal((await apiSync('http://127.0.0.1', 'test', payload)).ok, false);
-    response = { ...response as object, lootAwardSync: { status: 'AVAILABLE', awards: [] } };
+    response = { ...response, lootAwardSync: { status: 'AVAILABLE', awards: [] } };
     assert.equal((await apiSync('http://127.0.0.1', 'test', payload)).ok, false);
-    response = { ...response as object, lootAwardSync: { status: 'AVAILABLE', awards: [{ ...award, itemId: 43 }] } };
+    response = { ...response, lootAwardSync: { status: 'AVAILABLE', awards: [{ ...award, itemId: 43 }] } };
     assert.equal((await apiSync('http://127.0.0.1', 'test', payload)).ok, false);
-    response = { ...response as object, lootAwardSync: { status: 'AVAILABLE', awards: [award] } };
+    response = { ...response, lootAwardSync: { status: 'AVAILABLE', awards: [award] } };
     assert.equal((await apiSync('http://127.0.0.1', 'test', payload)).ok, true);
   } finally {
     globalThis.fetch = oldFetch;

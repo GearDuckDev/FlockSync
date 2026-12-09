@@ -31,13 +31,13 @@ export const TABS: TabItem[] = [
   { id: 'crafters', label: 'Crafter Directory' },
   { id: 'goals', label: 'Gear Goals' },
   { id: 'attunements', label: 'Attunements' },
-  { id: 'ledger', label: 'Loot & Attendance' },
+  { id: 'ledger', label: 'Raid History & Loot' },
   { id: 'lootDrafts', label: 'Loot Drafts', access: 'officer' },
   { id: 'softReserves', label: 'Soft Reserves' },
   { id: 'tasks', label: 'Officer Tasks', access: 'officer' },
   { id: 'kills', label: 'Kill List' },
   { id: 'admin', label: 'Admin Settings', access: 'admin' },
-  { id: 'theme', label: 'Theme Settings' },
+  { id: 'theme', label: 'Settings' },
 ];
 
 interface Props {

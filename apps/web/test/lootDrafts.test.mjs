@@ -7,22 +7,55 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { transformWithOxc } from 'vite';
 
 const draftUrl = new URL('../src/lib/lootDraft.ts', import.meta.url);
+const timezoneUrl = new URL('../src/lib/timezone.ts', import.meta.url);
 const formUrl = new URL('../src/components/loot/LootDraftForm.tsx', import.meta.url);
 const navUrl = new URL('../src/components/DashboardNav.tsx', import.meta.url);
-const transformed = new Map(await Promise.all([draftUrl, formUrl, navUrl].map(async (url) =>
+const optionsUrl = new URL('../src/components/loot/HardReserveCharacterOptions.tsx', import.meta.url);
+const selectUrl = new URL('../src/components/TimezoneSelect.tsx', import.meta.url);
+const transformed = new Map(await Promise.all([draftUrl, formUrl, navUrl, timezoneUrl, optionsUrl, selectUrl].map(async (url) =>
   [url.href, (await transformWithOxc(readFileSync(url, 'utf8'), url.pathname, { jsx: { runtime: 'automatic' } })).code])));
 const hook = registerHooks({
   resolve(specifier, context, next) {
-    return specifier === '../../lib/lootDraft' ? { url: draftUrl.href, shortCircuit: true } : next(specifier, context);
+    if (specifier === '../../lib/lootDraft') return { url: draftUrl.href, shortCircuit: true };
+    if (specifier === './timezone') return { url: timezoneUrl.href, shortCircuit: true };
+    if (specifier === '../../TimezoneContext') return { url: 'test:timezone-context', shortCircuit: true };
+    return next(specifier, context);
   },
   load(input, context, next) {
+    if (input === 'test:timezone-context') return { format: 'module', shortCircuit: true, source: "export const useTimezone = () => ({ timezone: 'UTC' });" };
     return transformed.has(input) ? { format: 'module', shortCircuit: true, source: transformed.get(input) } : next(input, context);
   }
 });
 const { newLootDraft, editLootDraft, parseLootDraft } = await import(draftUrl.href);
 const { LootDraftForm } = await import(formUrl.href);
 const { TABS } = await import(navUrl.href);
+const { HardReserveCharacterOptions } = await import(optionsUrl.href);
+const { TimezoneSelect } = await import(selectUrl.href);
 hook.deregister();
+
+test('hard reserve options put alphabetized raid and bench characters before other characters', () => {
+  const person = (guid, name) => ({ guid, name, realm: 'Realm' });
+  const roster = [person('z', 'Zara'), person('b', 'ben'), person('a', 'Alice'), person('o', 'Aaron')];
+  const props = { roster, plan: { assignments: [{ characterGuid: 'z' }], benchGuids: ['b'] } };
+  const html = renderToStaticMarkup(createElement('select', null, createElement(HardReserveCharacterOptions, props)));
+  assert.ok(html.indexOf('ben (Realm)') < html.indexOf('Zara (Realm)'));
+  assert.ok(html.indexOf('Zara (Realm)') < html.indexOf('Aaron (Realm)'));
+  assert.ok(html.indexOf('Aaron (Realm)') < html.indexOf('Alice (Realm)'));
+  assert.match(html, /<option disabled="">-+<\/option>/);
+  assert.match(html, /optgroup label="Raid roster \(including bench\)"/);
+  assert.deepEqual(roster.map((person) => person.guid), ['z', 'b', 'a', 'o']);
+  const noPlan = renderToStaticMarkup(createElement(HardReserveCharacterOptions, { roster, plan: null }));
+  assert.ok(noPlan.indexOf('Aaron (Realm)') < noPlan.indexOf('Alice (Realm)'));
+  assert.doesNotMatch(noPlan, /<option disabled/);
+});
+
+test('time zone selector is a dropdown that preserves saved aliases and uncommon zones', () => {
+  const html = renderToStaticMarkup(createElement(TimezoneSelect, { value: 'EST', onChange: () => {} }));
+  assert.match(html, /^<select/);
+  assert.match(html, /<option value="EST" selected="">EST<\/option>/);
+  assert.match(html, /value="Asia\/Kat(?:h)?mandu"/);
+  assert.doesNotMatch(html, /<input|<datalist/);
+});
 
 test('new drafts start with the approved 1/2/2 tiers and UTC scheduling', () => {
   const draft = newLootDraft();
@@ -43,6 +76,13 @@ test('draft form rejects invalid dates, names, duplicate tiers and pick counts',
     { tiers: [{ name: 'A', picks: '0' }] }, { tiers: [{ name: 'A', picks: '' }] },
     { tiers: [{ name: 'A', picks: '1' }, { name: ' a ', picks: '2' }] },
   ]) assert.throws(() => parseLootDraft({ ...valid, ...change }));
+});
+
+test('draft dates use the account zone and reject ambiguous or missing clock-change times', () => {
+  const valid = { ...newLootDraft(), name: 'Raid', instanceName: 'Instance', scheduledUtc: '2026-07-12T20:30' };
+  assert.equal(parseLootDraft(valid, 'America/New_York').scheduledAt, Date.parse('2026-07-13T00:30:00Z') / 1000);
+  assert.throws(() => parseLootDraft({ ...valid, scheduledUtc: '2026-03-08T02:30' }, 'America/New_York'), /does not exist/);
+  assert.throws(() => parseLootDraft({ ...valid, scheduledUtc: '2026-11-01T01:30' }, 'America/New_York'), /occurs twice/);
 });
 
 test('officer-only draft form shows draft restrictions and edit reason', () => {

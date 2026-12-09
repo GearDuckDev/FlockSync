@@ -182,6 +182,8 @@ test('snapshot arrays survive Lua serialization and sync writes the helper besid
     assert.match(result.message, /Snapshot: 1 crafter recipes, 1 raid teams, 1 goal items/);
     assert.match(result.message, /1 locked loot raid/);
     assert.match(result.message, /1 dated raid preview/);
+    assert.match(result.message, /log in to load them/i);
+    assert.doesNotMatch(result.message, /not yet usable in game/i);
     assert.match(result.message, /1 unavailable \(HISTORY_EXISTS\)/);
     assert.deepEqual(readHelper(await readFile(join(folder, 'FlockSync_AppHelper.lua'), 'utf8')), payload);
     planIssueResponse = true;

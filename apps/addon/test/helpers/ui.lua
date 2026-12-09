@@ -5,9 +5,9 @@ local function widget(parent)
     widgets[#widgets + 1] = result
     return result
 end
-for _, name in ipairs({ "SetAllPoints", "SetHeight", "SetAutoFocus", "SetFontObject", "SetMultiLine",
+for _, name in ipairs({ "SetAllPoints", "SetAutoFocus", "SetFontObject", "SetMultiLine",
     "SetFrameStrata", "SetMovable", "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
-    "SetJustifyH", "SetOrientation", "SetThumbTexture", "SetColorTexture", "SetMinMaxValues",
+    "SetJustifyH", "SetJustifyV", "SetWordWrap", "SetOrientation", "SetThumbTexture", "SetColorTexture", "SetMinMaxValues",
     "SetValueStep", "SetObeyStepOnDrag", "EnableMouseWheel", "SetSpacing", "ClearFocus", "SetMaxBytes",
     "SetBackdropColor", "SetBackdropBorderColor", "EnableKeyboard", "SetPropagateKeyboardInput" }) do
     methods[name] = function() end
@@ -21,6 +21,7 @@ function methods:RegisterEvent(event) self.events[event] = true end
 function methods:SetPoint(...) self.point = { ... } end
 function methods:ClearAllPoints() self.point = nil end
 function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:SetHeight(height) self.height = height end
 function methods:SetWidth(width) self.width = width end
 function methods:GetHeight() return self.height or 0 end
 function methods:SetBackdrop(value) self.backdrop = value end

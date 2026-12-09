@@ -62,6 +62,7 @@ export const apiSync = async (
       'x-flocksync-loot-snapshots': '1',
       'x-flocksync-loot-awards': '1',
       'x-flocksync-raid-occurrences': '1',
+      'x-flocksync-raid-history': '1',
     },
     body: JSON.stringify({ ...payload, includeHelperReleases: true }),
   });
@@ -81,6 +82,13 @@ export const apiSync = async (
     const returned = new Map(synced.awards.map((award) => [award.id, JSON.stringify(award)]));
     if (payload.lootAwards.some((award) => returned.get(award.id) !== JSON.stringify(award))) {
       return { ok: false, error: 'Server did not acknowledge every loot award; retry sync.' };
+    }
+  }
+  if (parsed.success && payload.raidHistory?.runs.length) {
+    const synced = parsed.data.raidHistorySync;
+    if (!synced || synced.results.length !== payload.raidHistory.runs.length
+      || payload.raidHistory.runs.some((run) => !synced.results.some((result) => result.clientId === run.clientId))) {
+      return { ok: false, error: 'Server did not acknowledge every raid history run; local records were preserved.' };
     }
   }
   return parsed.success ? { ok: true, data: parsed.data } : { ok: false, error: 'Unexpected sync response from server' };

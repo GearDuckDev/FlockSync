@@ -24,6 +24,32 @@ The ZIP also includes this guide, `SERVER-OPERATIONS.md`, and the license.
 Development checklists and optional notification plans linked below are in
 the public source repository rather than installed host configuration.
 
+### Upgrading to 1.5.0: loot and raid history
+
+Update the server before Desktop 1.2.0 and main addon 1.5.0. Preserve the existing
+environment configuration and SQLite storage; use `sh deploy/update-server.sh`
+from the deployed project directory so a verified backup precedes rebuilding.
+Migrations run on API startup. Check health, existing accounts, roster and plans
+before resuming collectors. AppHelper 1.0.0 is unchanged.
+
+Pre-upgrade raid plans deliberately do not acquire a guild binding automatically.
+After the real collector has established the correct server guild, an ADMIN must
+review and explicitly confirm ownership of each existing plan used for dated
+previews or loot locks. The authenticated API provides
+`GET /api/raids/:id/guild-binding` for the current server guild/binding and
+`POST /api/raids/:id/guild-binding` with `expectedGuildName` and an audit `reason`.
+The guild must match; an existing binding cannot be replaced by this endpoint.
+There is currently no website button for this one-time confirmation. Do not use
+direct SQL, recreate populated plans or change guild identity to bypass it.
+New plans created after guild identity is known are bound automatically.
+
+Legacy attendance/loot stays visible but is excluded from new verified attendance
+statistics. A plan alone is not a completed run or a locked loot snapshot.
+Use logout -> Desktop sync -> login for returned data. After isolated testing,
+restore normal addons and select the production URL before syncing restored
+production SavedVariables; never upload the isolated test database or helper.
+The current release notes list deferred multiplayer checks and upgrade caveats.
+
 Use a **64-bit** Linux installation, Docker Engine and the
 Docker Compose plugin. ARM64 and AMD64 hosts are supported, including virtual
 machines and physical servers. Keep the repository and live SQLite data on a

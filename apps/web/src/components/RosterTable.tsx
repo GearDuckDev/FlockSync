@@ -5,6 +5,7 @@ import { humanKey } from '../lib/humans';
 import { AliasHeaderRow } from './AliasHeaderRow';
 import { ClassBadge, OffSpec, RoleBadge, StatusBadge } from './Badges';
 import { AvailabilityBadge, LockoutBadges } from './TrackingBadges';
+import { Timestamp } from './Timestamp';
 
 interface Props {
   groups: RosterGroup[];
@@ -41,7 +42,7 @@ const Row = ({ character: c, alt, orphan, canManage, busyGuid, onSelect, onToggl
     <td className="px-3 py-2">{c.gear.items.length}</td>
     <td className="px-3 py-2"><LockoutBadges character={c} /></td>
     <td className="px-3 py-2"><AvailabilityBadge character={c} /></td>
-    <td className="px-3 py-2 text-slate-400">{new Date(c.lastSeenAt * 1000).toLocaleString()}</td>
+    <td className="px-3 py-2 text-slate-400"><Timestamp epoch={c.lastSeenAt} /></td>
     <td className="px-3 py-2"><StatusBadge active={c.isActive} /></td>
     {canManage && (
       <td className="space-x-1 px-3 py-2 text-right">

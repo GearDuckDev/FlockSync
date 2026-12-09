@@ -37,8 +37,12 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     const data = normalizeSyncRealms(parsed.data);
     const includeLootAwards = request.headers["x-flocksync-loot-awards"] === "1";
     const includeRaidOccurrences = request.headers["x-flocksync-raid-occurrences"] === "1";
+    const includeRaidHistory = request.headers["x-flocksync-raid-history"] === "1";
     if (data.lootAwards?.length && !includeLootAwards) {
       return reply.code(400).send({ error: "Award sync capability is required when uploading awards." });
+    }
+    if (data.raidHistory?.runs.length && !includeRaidHistory) {
+      return reply.code(400).send({ error: "Raid history sync capability is required when uploading runs." });
     }
     const now = Math.floor(Date.now() / 1000);
     // Guild data is matched by guild name; entries may come from any server of a connected realm.
@@ -54,7 +58,8 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
       result = await processOfficerSync(data, request.user,
-        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards, includeRaidOccurrences);
+        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards,
+        includeRaidOccurrences, includeRaidHistory);
     } catch (error) {
       if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)
         && !(error instanceof RaidGuildConflict)) throw error;

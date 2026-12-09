@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useTheme } from './ThemeContext';
 import { ThemeEditor } from './components/ThemeEditor';
+import { TimezoneSettings } from './components/TimezoneSettings';
 
 export const ThemeSettingsPage = (): React.JSX.Element => {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ export const ThemeSettingsPage = (): React.JSX.Element => {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">Theme settings</h1>
+      <TimezoneSettings />
       <p className="text-sm text-slate-400">
         {state.userTheme ? 'Using your personal theme.' : 'Following the server default.'} Personal themes follow your website account across browsers.
         Server changes appear on next focus or within a minute. Backgrounds are decorative and capped at 40% opacity for readability.

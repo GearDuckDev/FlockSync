@@ -9,28 +9,31 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.4.0` (packaged; not yet published) |
-| Desktop | `1.1.0` (unchanged) |
-| API + web / server | `1.1.1` (unchanged) |
-| Main addon | `1.4.0` (updated) |
+| Combined GitHub tag | `v1.5.0` (Release channel; publication pending) |
+| Desktop | `1.2.0` (updated) |
+| API + web / server | `1.2.0` (updated) |
+| Main addon | `1.5.0` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
-| Shared types | `1.1.0` (unchanged) |
+| Shared types | `1.2.0` (updated) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Kill-list targets added from the death prompt, portrait menu or
-  `/fs kill add` while targeting now store the full "First Last" name. Forever's
-  `UnitName` returns only the first name, so names come from
-  `GetUnitName(unit, true)` with any `-Realm` suffix removed.
-- The death prompt offers **Add to guild** or **Personal only** for unlisted
-  killers. The Edit window can tick/untick Guild Shared and Personal on
-  existing entries (`ns.UpdateKillTarget`); at least one list stays ticked.
-- The Kill List tab sorts by name (first name first, ignoring case/realm) and
-  has a name search box that filters as you type.
-- Only the main addon changed. The previous combined release is `v1.3.0`. The
-  complete `v1.4.0` bundle is built with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.4.0`.
+- Tiered website soft reserves, officer hard reserves and locked raid snapshots
+  now support eligible in-game rolls and explicit officer-confirmed loot awards.
+- Officers can track scheduled and explicitly started unscheduled raids, sync
+  their history, and review verified attendance separately from legacy records.
+- Website timezone preferences, Forever item search, grouped reserve recipients
+  and clickable addon raid rosters improve raid planning.
+- Upgrade the server before Desktop/addons; preserve the existing database,
+  configuration and SavedVariables. AppHelper is unchanged. See the migration
+  instructions and deferred multiplayer checks in the current release notes.
+- The previous published combined release is `v1.4.0`. Prepare this bundle with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.5.0`. Use the normal Release
+  channel, not a GitHub prerelease, as explicitly requested by the maintainer.
+- Local non-deferred acceptance is maintainer-reported passed. Real multiplayer
+  rolls, guild transport and raid-instance capture/recovery remain unverified;
+  publishing does not convert those deferred checks into passed results.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 

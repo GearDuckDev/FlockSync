@@ -131,6 +131,13 @@ function ns.StoreConfirmedLootAward(contest, recipientName)
     pending[#pending + 1] = award
     FlockSyncDB.lootAwardSequence = sequence + 1
     FlockSyncDB.exportedAt = math.max(now, type(FlockSyncDB.exportedAt) == "number" and FlockSyncDB.exportedAt or 0)
+    if ns.RecordRaidHistoryConfirmedAward then
+        local captured, captureError = ns.RecordRaidHistoryConfirmedAward(award)
+        if not captured then
+            print("FlockSync: Award confirmed, but it was not added to raid history: "
+                .. tostring(captureError))
+        end
+    end
     return true, award
 end
 

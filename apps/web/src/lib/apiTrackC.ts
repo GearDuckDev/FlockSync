@@ -16,6 +16,14 @@ export const fetchLoot = async (token: string): Promise<LootRecord[]> =>
 export const fetchAttendance = async (token: string): Promise<AttendanceRecord[]> =>
   z.array(AttendanceRecordSchema).parse(await request('/api/ledger/attendance?limit=5000', {}, token));
 
+export const deleteLegacyLedgerRecord = async (
+  token: string, kind: 'ATTENDANCE' | 'LOOT', id: string, reason: string
+): Promise<void> => {
+  await request(`/api/ledger/legacy/${kind}/${encodeURIComponent(id)}`, {
+    method: 'DELETE', body: JSON.stringify({ reason })
+  }, token);
+};
+
 export const fetchTasks = async (token: string): Promise<OfficerTask[]> =>
   z.array(OfficerTaskSchema).parse(await request('/api/tasks', {}, token));
 

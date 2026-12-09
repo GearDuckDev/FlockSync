@@ -72,6 +72,8 @@ StaticPopupDialogs[popup.name].OnAccept(nil, popup.data)
 assert(ns.GetLootSnapshotRoll() == nil)
 assert(ns.BeginLootSnapshotRoll().revision == 3)
 FlockSyncHelperDB = helper({}, 1970)
+assert(ns.RefreshLootSnapshots().message:find("lock a linked draft", 1, true),
+    "An empty loot list must explain the lock and sync prerequisite")
 assert(ns.GetLootSnapshotRoll().revision == 3, "Removed raid stays pinned until roll ends")
 ns.EndLootSnapshotRoll()
 assert(not ns.GetLootSelection(), "Removed raid cannot remain selected")

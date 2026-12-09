@@ -60,6 +60,7 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
   if (retainedAwards) {
     return log('ERROR', count, `Reset response received; ${retainedAwards} pre-reset loot award(s) remain saved for officer review. No loot awards were uploaded during recovery. Log in to move them to the review queue, then log out and sync again.`);
   }
+  const historyConflicts = res.data.raidHistorySync?.results.filter((result) => result.status === 'CONFLICT') ?? [];
   const culled = res.data.culledCharacterGuids.length;
   const { craftersIndex, upcomingRaids, goalMatches } = res.data;
   const missing = [
@@ -79,7 +80,7 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
         SNAPSHOT_GUILD_UNKNOWN: 'a locked raid has no guild identity; an officer must reopen and lock it again.',
         SNAPSHOT_GUILD_MISMATCH: 'a locked raid belongs to a different guild.',
       }[res.data.lootSync.reason]}`
-      : `${res.data.lootSync.raids.length} locked loot raid(s) written to the helper; not yet usable in game.`;
+      : `${res.data.lootSync.raids.length} locked loot raid(s) written to the helper; log in to load them.`;
   const awards = res.data.lootAwardSync === undefined
     ? 'Server does not support confirmed loot awards yet.'
     : res.data.lootAwardSync.status === 'UNAVAILABLE'
@@ -89,6 +90,9 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
   const blocked = occurrenceSync?.status === 'AVAILABLE'
     ? occurrenceSync.occurrences.filter((entry) => entry.status === 'UNAVAILABLE') : [];
   const reasons = [...new Set(blocked.map((entry) => entry.reason))].join(', ');
+  const planChanged = blocked.some((entry) => entry.reason === 'PLAN_CHANGED_AFTER_START')
+    ? ' Some occurrences began before the plan was last saved; those dates cannot be reconstructed safely.'
+    : '';
   const occurrences = occurrenceSync === undefined
     ? 'Server does not support dated raid previews yet.'
     : occurrenceSync.status === 'UNAVAILABLE'
@@ -97,9 +101,16 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
           ? ' The collector/server guild or a raid plan binding needs administrator review.' : '')
       : `${occurrenceSync.occurrences.length - blocked.length} dated raid preview(s) saved; `
         + `${blocked.length} unavailable${reasons ? ` (${reasons})` : ''}; `
-        + `${occurrenceSync.issues.length} plan(s) have an invalid time zone. Not yet usable in game.`;
+        + `${occurrenceSync.issues.length} plan(s) have an invalid time zone. Log in to load available previews.${planChanged}`;
   const previewError = occurrenceSync?.status === 'UNAVAILABLE'
     || (occurrenceSync?.status === 'AVAILABLE' && occurrenceSync.issues.length > 0);
   return log(previewError ? 'ERROR' : 'SUCCESS', count,
-    `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot} ${awards} ${occurrences}`);
+    `Synced ${count} character(s); ${culled} culled. Helper file updated. ${snapshot} ${loot} ${awards} ${occurrences}`
+    + (historyConflicts.length
+      ? ` Raid history: ${historyConflicts.length} conflict(s); local records remain queued for review.`
+      : res.data.raidHistorySync
+        ? ` Raid history: ${res.data.raidHistorySync.results.filter((result) => result.status === 'ACCEPTED').length} uploaded, `
+          + `${res.data.raidHistorySync.results.filter((result) => result.status === 'ALREADY_SYNCED').length} already synced, `
+          + `${res.data.raidHistorySync.results.filter((result) => result.status === 'DELETED').length} removed on server.`
+        : ''));
 };

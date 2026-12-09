@@ -8,8 +8,8 @@ import { AdminUserCards } from './components/admin/AdminUserCards';
 import { UsernameModal } from './components/UsernameModal';
 import { DatabaseAdminPanel } from './components/admin/DatabaseAdminPanel';
 import { InfoTip } from './components/InfoTip';
+import { Timestamp } from './components/Timestamp';
 
-const formatDate = (epoch: number): string => new Date(epoch * 1000).toLocaleDateString();
 
 export const AdminUsersPage = (): React.JSX.Element => {
   const { token, user: me } = useAuth();
@@ -133,7 +133,7 @@ export const AdminUsersPage = (): React.JSX.Element => {
                       {AuthUserRoleEnum.options.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </td>
-                  <td className="px-3 py-2 text-slate-400">{formatDate(u.createdAt)}</td>
+                  <td className="px-3 py-2 text-slate-400"><Timestamp epoch={u.createdAt} dateOnly /></td>
                   <td className="px-3 py-2 text-right">
                     {(isRootAdmin || isSelf) && (
                       <button disabled={busyId === u.id} onClick={() => setRenaming(u)}

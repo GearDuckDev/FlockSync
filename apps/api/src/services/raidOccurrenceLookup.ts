@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { guildIdentity, raidHistory, raidTeams } from "../db/schema.js";
 import { previewRaidOccurrence } from "./raidOccurrencePreview.js";
 import { requireRaidGuild } from "./raidGuild.service.js";
+import { rememberRaidOccurrence } from "./raidOccurrenceIssuance.js";
 import { toTeam } from "./raids.service.js";
 
 export const getRaidOccurrencePreview = (query: RaidOccurrenceQuery): RaidOccurrencePreview | undefined => {
@@ -14,6 +15,8 @@ export const getRaidOccurrencePreview = (query: RaidOccurrenceQuery): RaidOccurr
     const exists = Boolean(tx.select({ id: raidHistory.id }).from(raidHistory).where(and(
       eq(raidHistory.raidTeamId, query.raidTeamId), eq(raidHistory.localDate, query.localDate)
     )).get());
-    return previewRaidOccurrence(toTeam(row), query.localDate, exists);
+    const preview = previewRaidOccurrence(toTeam(row), query.localDate, exists);
+    rememberRaidOccurrence(tx, preview, Math.floor(Date.now() / 1000));
+    return preview;
   });
 };

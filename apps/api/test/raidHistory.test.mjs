@@ -66,6 +66,7 @@ test("dated raid history and legacy deletions are permissioned, audited and pres
   const member = await call("POST", "/api/auth/register", undefined, {
     email: "raid-history-member@example.com", username: "RaidMember", password: "secret1"
   });
+
   const plan = {
     teamType: "RAID", name: "Team", instanceName: "Example", raidSize: 10,
     scheduledDay: "MON", startTime: "20:00", endTime: "23:00", timezone: "UTC",
@@ -142,7 +143,7 @@ test("dated raid history and legacy deletions are permissioned, audited and pres
   }] };
   assert.equal((await call("PUT", `/api/raid-history/${created.body.id}`, token, {
     expectedRevision: 1, reason: "Forgery attempt", contents: {
-      ...contents, loot: [{ ...contents.loot[0], source: "CONFIRMED_AWARD" }]
+      ...contents, loot: [{ ...contents.loot[0], source: "UNSUPPORTED" }]
     }
   })).status, 400);
   await delay(1100);
@@ -219,4 +220,73 @@ test("dated raid history and legacy deletions are permissioned, audited and pres
   assert.equal((await call("GET", `/api/raid-history/${created.body.id}/audit`, token)).body.length, 3);
   assert.equal((await call("GET", `/api/raid-history/${manual.id}/audit`, token)).body.length, 3);
   assert.equal((await call("POST", "/api/raid-history/manual", token, manual)).status, 409);
+});
+
+test("unrecorded issued occurrences can be confirmed once with audited verified contents", async (context) => {
+  const { call, database, token } = await startLootTestServer(context);
+  const now = Math.floor(Date.now() / 1000);
+  const character = {
+    guid: "one", name: "One Person", realm: "Realm", classId: 1, level: 60, isActive: true,
+    role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: now },
+    gear: { items: [], updatedAt: now }, lastSeenAt: now
+  };
+  const sync = await call("POST", "/api/sync", token, {
+    addonVersion: "test", exportedAt: now, collectorGuild: { name: "Guild", realm: "Realm" },
+    officerCharacter: character, characters: []
+  });
+  assert.equal(sync.status, 200);
+  const plan = {
+    teamType: "RAID", name: "Tracked Team", instanceName: "Example", raidSize: 10,
+    scheduledDay: "MON", startTime: "20:00", endTime: "23:00", timezone: "UTC",
+    targetTanks: 1, targetHealers: 2, targetDps: 7, assignments: [], benchGuids: ["bench"]
+  };
+  const created = await call("POST", "/api/raids", token, plan);
+  assert.equal(created.status, 201);
+  const occurrence = {
+    raidTeamId: created.body.id, localDate: "2024-01-08", status: "AVAILABLE",
+    scheduledAt: Date.parse("2024-01-08T20:00:00Z") / 1000,
+    endsAt: Date.parse("2024-01-08T23:00:00Z") / 1000, planUpdatedAt: 1,
+    schedule: { name: plan.name, instanceName: plan.instanceName, scheduledDay: "MON",
+      startTime: "20:00", endTime: "23:00", timezone: "UTC" },
+    benchGuids: ["bench"], snapshotHash: "a".repeat(64)
+  };
+  const db = new Database(database);
+  try {
+    db.prepare(`INSERT INTO raid_occurrence_issued
+      (raid_team_id, local_date, snapshot_hash, snapshot_json, issued_at) VALUES (?, ?, ?, ?, ?)`)
+      .run(occurrence.raidTeamId, occurrence.localDate, occurrence.snapshotHash,
+        JSON.stringify(occurrence), Math.floor(Date.now() / 1000));
+    const future = { ...occurrence, endsAt: now + 3600 };
+    const insert = db.prepare(`INSERT INTO raid_occurrence_issued
+      (raid_team_id, local_date, snapshot_hash, snapshot_json, issued_at) VALUES (?, ?, ?, ?, ?)`);
+    for (let index = 0; index < 101; index++) {
+      const localDate = new Date(Date.UTC(2090, 0, index + 1)).toISOString().slice(0, 10);
+      const snapshotHash = String(index).padStart(64, "0");
+      insert.run(occurrence.raidTeamId, localDate, snapshotHash, JSON.stringify({
+        ...future, localDate, snapshotHash
+      }), Math.floor(Date.now() / 1000));
+    }
+  } finally { db.close(); }
+  const listed = await call("GET", "/api/raid-history/unrecorded?limit=1", token);
+  assert.equal(listed.status, 200);
+  assert.deepEqual(listed.body, [occurrence]);
+  const contents = { status: "VERIFIED", rosterGuids: ["one"], benchGuids: ["bench"], loot: [] };
+  assert.equal((await call("POST", "/api/raid-history/occurrence", undefined,
+    { occurrence, contents, reason: "Confirm missed run" })).status, 401);
+  const member = await call("POST", "/api/auth/register", undefined, {
+    email: "raid-confirm-member@example.com", username: "RaidConfirmMember", password: "secret1"
+  });
+  assert.equal((await call("GET", "/api/raid-history/unrecorded", member.body.token)).status, 403);
+  assert.equal((await call("POST", "/api/raid-history/occurrence", member.body.token,
+    { occurrence, contents, reason: "Confirm missed run" })).status, 403);
+  const confirmed = await call("POST", "/api/raid-history/occurrence", token,
+    { occurrence, contents, reason: "Confirm missed run" });
+  assert.equal(confirmed.status, 201, JSON.stringify(confirmed.body));
+  assert.equal(confirmed.body.contents.status, "VERIFIED");
+  assert.deepEqual(confirmed.body.contents.benchGuids, ["bench"]);
+  assert.deepEqual((await call("GET", "/api/raid-history/unrecorded", token)).body, []);
+  const audit = await call("GET", `/api/raid-history/${confirmed.body.id}/audit`, token);
+  assert.equal(audit.body[0].reason, "Confirm missed run");
+  assert.equal((await call("POST", "/api/raid-history/occurrence", token,
+    { occurrence, contents, reason: "Duplicate confirmation" })).status, 409);
 });

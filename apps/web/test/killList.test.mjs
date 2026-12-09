@@ -14,14 +14,17 @@ const transformed = new Map(await Promise.all([url, historyUrl, createUrl].map(a
   [file.href, (await transformWithOxc(readFileSync(file, 'utf8'), file.pathname, { jsx: { runtime: 'automatic' } })).code])));
 const hook = registerHooks({
   resolve(specifier, context, next) {
-    return specifier === './KillObservationHistory' ? { url: historyUrl.href, shortCircuit: true } : next(specifier, context);
+    if (specifier === './KillObservationHistory') return { url: historyUrl.href, shortCircuit: true };
+    if (specifier === './Timestamp') return { url: 'test:timestamp', shortCircuit: true };
+    return next(specifier, context);
   },
   load(input, context, next) {
+    if (input === 'test:timestamp') return { format: 'module', shortCircuit: true, source: "export const Timestamp = ({ epoch }) => String(epoch);" };
     return transformed.has(input) ? { format: 'module', shortCircuit: true, source: transformed.get(input) } : next(input, context);
   }
 });
 const { KillListCard } = await import(url.href);
-const { KillObservationHistory, observationDate } = await import(historyUrl.href);
+const { KillObservationHistory } = await import(historyUrl.href);
 const { KillListCreateForm } = await import(createUrl.href);
 hook.deregister();
 const entry = {
@@ -61,7 +64,7 @@ test('history scopes creation identity, escapes evidence, shows latest sighting 
   assert.equal((html.match(/<li /g) ?? []).length, 20);
   assert.doesNotMatch(html, /WRONG_TARGET|OLD_CREATION|<script>|<img>/);
   assert.match(html, /&lt;script&gt;/);
-  assert.match(observationDate(new Date(2026, 10, 5, 22, 28).getTime() / 1000), /^11-05-2026 22:28$/);
+  assert.match(html, /Times use your account time zone/);
 });
 test('note length enforces exactly 500 Unicode characters without cutting emoji', () => {
   assert.equal(KillNoteSchema.safeParse('😀'.repeat(500)).success, true);

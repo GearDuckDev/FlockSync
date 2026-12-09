@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { LootSessionDraft, LootSessionDraftInput } from '@flocksync/shared-types';
 import { editLootDraft, newLootDraft, parseLootDraft, type LootDraftFormState } from '../../lib/lootDraft';
+import { useTimezone } from '../../TimezoneContext';
 
 interface Props {
   session: LootSessionDraft | null;
@@ -13,7 +14,8 @@ const field = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
 
 export const LootDraftForm = ({ session, saving, onDirty, onSave }: Props): React.JSX.Element => {
-  const [initial] = useState<LootDraftFormState>(() => session ? editLootDraft(session) : newLootDraft());
+  const { timezone } = useTimezone();
+  const [initial] = useState<LootDraftFormState>(() => session ? editLootDraft(session, timezone) : newLootDraft());
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +30,7 @@ export const LootDraftForm = ({ session, saving, onDirty, onSave }: Props): Reac
     event.preventDefault();
     setError(null);
     try {
-      const input = parseLootDraft(form);
+      const input = parseLootDraft(form, timezone, session ?? undefined);
       if (session && form.reason.trim().length < 3) throw new Error('Enter a reason of at least 3 characters.');
       await onSave(input, form.reason.trim());
     } catch (err) {
@@ -48,7 +50,7 @@ export const LootDraftForm = ({ session, saving, onDirty, onSave }: Props): Reac
           <input className={field} required maxLength={80} disabled={saving} value={form.instanceName}
             onChange={(event) => change({ ...form, instanceName: event.target.value })} />
         </label>
-        <label className="text-sm">Raid date and time (UTC)
+        <label className="text-sm">Raid date and time ({timezone})
           <input className={field} type="datetime-local" step="1" required disabled={saving} value={form.scheduledUtc}
             onChange={(event) => change({ ...form, scheduledUtc: event.target.value })} />
         </label>

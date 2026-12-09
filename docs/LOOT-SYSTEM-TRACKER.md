@@ -165,14 +165,14 @@ The later full-feature phases below still depend on design approval and feasibil
 | ID | Status | Deliverable | Depends on | Completion evidence |
 | --- | --- | --- | --- | --- |
 | W-01 | DONE | Capture ideas, tradeoffs, open decisions, and scope in this tracker. | None | This document; no runtime changes. |
-| W-02 | TODO | Agree core raid rules, permissions, and initial feature scope. | W-01 | Approved D-01 through D-11, D-14, D-15; explicit disposition of D-12/D-13 in decision log. |
-| W-03 | IN_PROGRESS | Validate item source, member ownership, bridge limits, and game events. | W-01 | Draft persistence/auth integration inspected; item catalog, ownership, bridge, and game events still require validation. |
-| W-04 | BLOCKED | Define shared contracts, persistence, audit, and migration design. | W-02, W-03 | Reviewed design plus explicit authorization to proceed to implementation. |
-| W-05 | BLOCKED | Implement full website/API choices, officer controls, and locked snapshots beyond C-01 drafts. | W-04 | Permission/validation tests, typecheck, affected builds and candidate artifact. |
-| W-06 | BLOCKED | Implement desktop/AppHelper transport and snapshot verification. | W-05 | Round-trip, stale-revision, conflict, and safe-file-I/O tests; candidate artifacts. |
-| W-07 | BLOCKED | Implement addon eligibility, rolls, announcements, and confirmed awards. | W-06 | Lua 5.1 regression evidence and controlled in-game test candidate. |
-| W-08 | BLOCKED | Complete end-to-end acceptance and maintainer handoff. | W-07 | Acceptance table evidence, numbered manual checklist, blocker disposition. |
-| W-09 | BLOCKED | Reconsider optional bad-luck automation and points economy. | W-08 | Separate approval of D-12/D-13 details; no automatic inclusion in first version. |
+| W-02 | IN_PROGRESS | Agree core raid rules, permissions, and initial feature scope. | W-01 | Several defaults are implemented, but unresolved cases in D-01 through D-11 and D-14/D-15 still need explicit disposition. |
+| W-03 | IN_PROGRESS | Validate item source, member ownership, bridge limits, and game events. | W-01 | Automated boundaries and bridge checks pass; actual WoW Forever event/chat and item-eligibility behavior still need game verification. |
+| W-04 | DONE FOR IMPLEMENTED SCOPE | Define shared contracts, persistence, audit, and migration design. | W-02, W-03 | Implemented contracts/migrations are validated by tests; this does not close unresolved design decisions. |
+| W-05 | DONE (MANUAL ACCEPTANCE PENDING) | Implement website/API choices, officer controls, dated history and locked snapshots. | W-04 | API/web tests, workspace typecheck, affected builds and isolated server candidate pass. |
+| W-06 | DONE (MANUAL ACCEPTANCE PENDING) | Implement desktop/AppHelper transport and snapshot verification. | W-05 | Parser/acknowledgement regressions, desktop build and isolated installer candidates pass. |
+| W-07 | READY FOR GAME ACCEPTANCE | Implement addon eligibility, rolls, announcements, confirmed awards and raid capture. | W-06 | LuaJIT regression suite and addon candidates pass; actual game event/chat behavior remains unverified. |
+| W-08 | READY FOR MAINTAINER ACCEPTANCE | Complete combined end-to-end acceptance and maintainer handoff. | W-07 | Isolated candidates and numbered checklist are ready; user-run game acceptance remains deferred. |
+| W-09 | DEFERRED | Reconsider optional bad-luck automation and points economy. | W-08 | Separate approval of D-12/D-13 details; no automatic inclusion in the initial feature. |
 
 ## Acceptance tracker
 
@@ -180,13 +180,13 @@ Planned future checks only. No manual acceptance has passed; no production testi
 
 | ID | Status | Required outcome | Validation surface |
 | --- | --- | --- | --- |
-| A-01 | NOT_RUN | Configured tiers/picks enforced; duplicate and invalid items rejected; members edit only authorized characters. | API validation/permissions and web UX |
-| A-02 | NOT_RUN | Lock/revision behavior is explicit; missing/stale imports cannot silently manage rolls. | API, desktop, AppHelper, addon |
-| A-03 | NOT_RUN | Higher tiers exclude lower ones; pass/absence and hard-reserve paths follow approved rules. | Lua fixtures plus controlled game check |
-| A-04 | NOT_RUN | Outsider, duplicate, wrong-range, late, tied, and non-addon-player rolls behave correctly. | Lua fixtures plus localized game events |
-| A-05 | NOT_RUN | Winner chat is accurate; delivery is separate; corrections and duplicate copies preserve history and pick rules. | Addon, ledger, round-trip sync |
-| A-06 | NOT_RUN | Unauthorized controllers, conflicting collectors, replayed sync, and restarts cannot silently corrupt outcomes. | Permissions, recovery, idempotency tests |
-| A-07 | NOT_RUN | Existing collection, loot history, attendance, and member addon workflows remain intact. | Relevant regressions, typecheck, affected builds |
+| A-01 | AUTOMATED_PASS; MANUAL_DEFERRED | Configured tiers/picks enforced; duplicate and invalid items rejected; members edit only authorized characters. | API validation/permissions and web UX |
+| A-02 | AUTOMATED_PASS; MANUAL_DEFERRED | Lock/revision behavior is explicit; missing/stale imports cannot silently manage rolls. | API, desktop, AppHelper, addon |
+| A-03 | AUTOMATED_PASS; GAME_DEFERRED | Higher tiers exclude lower ones; pass/absence and hard-reserve paths follow approved rules. | Lua fixtures plus controlled game check |
+| A-04 | AUTOMATED_PASS; GAME_DEFERRED | Outsider, duplicate, wrong-range, late, tied, and non-addon-player rolls behave correctly. | Lua fixtures plus localized game events |
+| A-05 | AUTOMATED_PASS; GAME_DEFERRED | Winner chat is accurate; delivery is separate; corrections and duplicate copies preserve history and pick rules. | Addon, ledger, round-trip sync |
+| A-06 | AUTOMATED_PASS; GAME_DEFERRED | Unauthorized controllers, conflicting collectors, replayed sync, and restarts cannot silently corrupt outcomes. | Permissions, recovery, idempotency tests |
+| A-07 | AUTOMATED_PASS; GAME_DEFERRED | Existing collection, loot history, attendance, and member addon workflows remain intact. | Relevant regressions, typecheck, affected builds |
 | A-08 | DEFERRED | Point spending/refunds and bad-luck calculations follow approved, explainable rules. | Only if optional feature scope is authorized |
 
 ## Next discussion
@@ -207,17 +207,17 @@ along with the other core decisions and feasibility findings.
 | C-03B | DONE | Addon snapshot selection, freshness confirmation and active-roll reconciliation contract. | Committed as `27ba5a1`; Lua 5.1 regressions passed. Actual game acceptance and integration with rolling remain pending. |
 | C-03C.1 | DONE | Implement and test the offline roll-rule engine. | Committed in `1115dfd`; Lua 5.1 fixtures cover eligibility, tiers, hard reserves, valid rolls and ties. |
 | C-03C.2 | DONE | Persist and synchronize confirmed awards and consumed picks, and handle conflicting collectors. | Committed as `1115dfd`; automated checks passed. Offline clients cannot guarantee exclusive control without coordination. Combined game acceptance remains deferred. |
-| C-03C.3 | IN_PROGRESS | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Committed as `c254ea0`; Lua 5.1 regressions and typecheck passed. Actual WoW Forever event, chat, identity, interruption and delivery behavior and combined game acceptance remain unverified. Do not distribute as a release. |
+| C-03C.3 | READY FOR GAME ACCEPTANCE | Connect roll engine and shared outcomes to addon controls, native roll events, announcements and manual delivery confirmation. | Committed as `c254ea0`; automated Lua regressions and typecheck passed. Actual WoW Forever event, chat, identity, interruption and delivery behavior remain unverified; combined game acceptance is deferred. Do not treat this candidate as a release. |
 | C-04A.1 | DONE | Add API-only scheduled-run storage and audited legacy deletions. | Committed as `5b47f46`; API regression suite, migration/backup/restore, permissions, old-ledger replay and typecheck passed. |
 | C-04A.2 | DONE | Add API-only storage for explicitly started unscheduled raids. | Committed as `ecd83c2`; API regression suite (37 tests), populated-history migration, retry/deletion checks and typecheck passed. |
-| C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
+| C-04A | DONE | Store dated raid runs and audited corrections; preserve old records as unknown. | API, local capture, offline idempotent sync, officer corrections/deletion, and website history are implemented; automated checks pass. |
 | C-04B.1 | DONE | Add a private manual-run roster capture foundation. | Committed as `8a49d5d`; Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed. Combined game acceptance remains pending. |
 | C-04B.2 | DONE | Provide an officer-only dated occurrence preview. | Committed as `c4103fb`; seven focused API regressions, affected build and workspace typecheck passed; server candidate packaged and checked. |
 | C-04B.3 | DONE | Transfer dated previews to the collector helper file. | Committed as `c77b47a`; automated bridge tests passed. In-game use and combined game acceptance remain pending. |
 | C-04B.4 | READY | Bind raid plans to their guild and prevent cross-guild sync switches. | API production and desktop bridge regressions, migration/backup/restore, affected builds, typecheck and development candidates; administrator review, in-game use and combined game acceptance remain pending. |
-| C-04B | IN_PROGRESS | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
-| C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
-| C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
+| C-04B | DONE (game acceptance pending) | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Scheduled/manual controls, roster union, assigned bench, safe pause/reload behavior, offline sync and separate confirmed-award/initial-looter provenance implemented; automated tests pass. |
+| C-04C | DONE (game acceptance pending) | Add dated raid history, corrections and scheduled-only statistics on the website. | Verified runs alone count; unrecorded issued occurrences require officer confirmation; corrections and deletions are audited; legacy ledger data is labeled unknown and excluded. |
+| C-04D | READY FOR MAINTAINER TEST | Verify the combined scheduled-history flow and prepare isolated candidates. | Automated suites/builds and candidate packaging pass. One combined isolated game/web/desktop test remains deferred; no deployment or publication. |
 
 ### C-01: draft-session contract and limitations
 
@@ -591,11 +591,11 @@ behavior only after C-03C exists; report results and errors, then clean up as ab
 
 ### C-04: scheduled raid attendance and dated loot history
 
-**Status: API storage, occurrence preview/desktop transport and private manual-roster capture foundations implemented;
-player-facing in-game tracking, sync and website history are not implemented.**
-The current attendance page still counts boss
-snapshots separately and includes unscheduled raids. Do not delete or reset existing
-data to simulate the new behavior.
+**Status: Development implemented; the combined maintainer game acceptance remains
+deferred.** The current attendance page now derives statistics from verified dated
+raid-history records. Unverified runs and unknown/legacy ledger activity are shown
+separately and excluded from those statistics. Do not delete or reset existing data
+to simulate the new behavior.
 
 - A scheduled plan is recurring, not an actual run. Keep each occurrence's date,
   plan identity, time zone and schedule snapshot so later edits or deletion of the
@@ -619,10 +619,13 @@ data to simulate the new behavior.
   not start both scheduled and unscheduled records for the same raid; independently
   operating offline controllers cannot detect that conflict automatically.
 - No collector or synchronized snapshot means presence cannot be reconstructed
-  automatically. The website must allow an officer to confirm or record such a run
-  and correct its attendance. Define and test run start/end, reload, delayed sync,
-  multiple collectors, schedule updates and guild identity without silently joining
-  a different occurrence. Do not use a time-and-instance guess for legacy records.
+  automatically. The website lists ended, immutable server-issued occurrences with
+  no history; an officer must select observed attendance and provide an audit reason
+  before the verified record is created. Officers can also correct an existing run.
+  Occurrences that were never issued to a client are not inferred from a changed
+  current plan. Define and test run start/end, reload, delayed sync, multiple
+  collectors, schedule updates and guild identity without silently joining a
+  different occurrence. Do not use a time-and-instance guess for legacy records.
 - Preserve existing boss snapshots and loot entries under **Unknown / legacy**,
   excluded from the new statistics. Officers can inspect and delete a run or an
   individual attendance/loot entry from history. Deletion is an audited tombstone,
@@ -810,3 +813,220 @@ the explicitly created test data. Game acceptance and release readiness remain b
   checks, retries and deletion, and workspace typecheck passed. The server development
   ZIP was refreshed; no production deployment occurred, and test services stopped.
   The user's combined manual test remains deferred until all development is complete.
+
+#### C-04B.5: in-game raid capture and offline sync
+
+- Officers can select an available scheduled occurrence from a fresh, same-guild
+  helper snapshot, or explicitly start an unscheduled raid while in a raid instance.
+  The local capture records the initial roster and the union of subsequent readable
+  raid rosters. Pause, resume, finish, reload/logout, reset changes, authorization
+  loss, unreadable rosters and local queue limits preserve records or stop capture
+  explicitly rather than silently discarding data.
+- Completed runs and their loot sync offline through the desktop app. The API
+  validates server-issued scheduled snapshots, guild binding, time overlap, source
+  identity, reset boundaries and duplicate run IDs. Exact retries are idempotent;
+  conflicting or deleted records are acknowledged without clearing local records.
+  Desktop requires a history acknowledgement even when there are no pending loot
+  awards.
+- Confirmed hard/soft-reserve awards and captured game-loot messages are linked to
+  the active local run. The web history distinguishes final confirmed recipients
+  from the initial looter reported by game chat. Loot received before a run starts,
+  after it ends, or while no controller is capturing cannot be reconstructed.
+- All addon `*.test.lua` tests passed under LuaJIT 2.1, which provides Lua 5.1
+  semantics; a standalone Lua 5.1 executable was unavailable. Desktop parser and
+  sync regressions (11 tests), desktop build, workspace typecheck and API suite
+  passed. The API suite included offline sync, occurrence conflicts, guild binding,
+  migrations, backup/restore and restart checks. No test establishes actual
+  WoW Forever event/chat behavior; the combined game check remains deferred.
+
+#### C-04C: verified attendance and loot history website
+
+- The dated history page counts each verified scheduled or manually started run once.
+  Unverified runs do not affect statistics; old ledger attendance/loot remains
+  visible as unknown legacy data and is excluded. It lists ended server-issued
+  occurrences without a recorded run; only officers/admins may view, confirm,
+  correct or delete history. Confirmation requires selected observed characters,
+  assigned bench credit and an audit reason. Corrections and deletions retain
+  revision checks and audit history.
+- The list scans issued previews in stable pages until it has enough ended eligible
+  rows, so upcoming or stale snapshots cannot hide older unrecorded occurrences.
+  Members do not receive the officer-only unrecorded-occurrence list. History with
+  conflicting local syncs remains queued for review rather than silently replacing
+  officer corrections.
+- Workspace typecheck passed; all 48 API production tests passed, including officer
+  access and pagination beyond the first batch. Web production build and the
+  verified-attendance regression passed; desktop build and 11 targeted desktop
+  parser/acknowledgement tests passed. Web emitted the existing >500 kB chunk-size
+  warning. All addon Lua tests passed under LuaJIT 2.1, not standalone Lua 5.1.
+  The refreshed server ZIP was checked against source hashes and for excluded
+  configuration, database and generated files. Isolated addon and unsigned desktop
+  candidates were built without replacing release assets.
+
+#### Combined maintainer acceptance (deferred; not a release)
+
+Use only a dedicated test WoW profile and isolated non-production server/database.
+Never use production credentials, live databases, or production SavedVariables.
+The deployment ZIP contains source, not a deployed service; configure its test
+environment from `.env.example` with a separate writable test database and backup
+location. The desktop candidates are unsigned and may trigger Windows warnings.
+
+1. Install either `FlockSync-Raider-Only-candidate.zip` for a member or
+   `FlockSync-Addon-Bundle-candidate.zip` for the officer/controller into the
+   test client's actual `Interface\AddOns` directory. Preserve the test profile's
+   SavedVariables. Install `FlockSync-Setup-1.1.0-x64.exe` or run
+   `FlockSync-Portable-1.1.0-x64.exe` (choose one); configure the full isolated
+   server URL, with no `/api` suffix. Confirm the test server has no production
+   data and its backup path is separate.
+2. Create and bind a test raid plan on the isolated server. Sync an authorized
+   officer character, log out, run desktop sync, then log back in. In a raid
+   instance during the allowed window, select that scheduled occurrence and start
+   tracking. Add/remove raid members during the run, pause/resume once, capture a
+   game-loot message and confirm a loot award, then finish the run.
+3. Log out, sync again, and inspect the website history. Expect one verified
+   occurrence, roster union plus assigned bench, distinct loot sources and final
+   award recipient; its denominator must not vary with boss count. Try a member
+   account against the officer-only occurrence confirmation list and expect access
+   denial. Confirm an ended missed occurrence with an audit reason, then correct
+   and delete a disposable test run and verify the audit trail and tombstone.
+4. Start and finish one explicitly officer-triggered unscheduled raid in an
+   instance. Confirm it appears as unscheduled and counts once. Test a failed or
+   offline sync, retry from the same controller, and confirm local records remain
+   until acknowledged. Verify old/unknown legacy entries remain visible but do not
+   change verified attendance totals.
+5. Remove only the test runs through audited deletion; retain production data
+   untouched. Close WoW before replacing/removing test addons, and remove only the
+   isolated test profile/database and its test backup after confirming results.
+   Report expected versus actual results, screenshots/log excerpts without tokens
+   or secrets, and any errors. Do not publish, deploy, upload to CurseForge, or
+   commit as part of this test.
+
+The current candidate files are in the session candidate folder; the server ZIP is
+`release/FlockSync_Remote_Server_Deploy.zip`. Manual acceptance and release readiness
+remain pending. Optional DKP-like spending, automatic bad-luck protection and future
+Discord sign-up integration remain outside this implementation; they need separate
+design approval and must not affect attendance or loot eligibility by assumption.
+
+#### Raid schedule display correction
+
+- Corrected the tracking status font template and separated the snapshot message,
+  tracking status, controls and empty-list text into distinct rows. The list shows
+  four rows at a time and scrolls, so it remains within the available panel height;
+  long raid names no longer extend under the tracking button.
+- All 28 addon test files passed under Lua 5.1 in a disposable Docker container and
+  under LuaJIT; workspace typecheck passed. The UI fixture checks tab switching,
+  status spacing, the valid font and the scheduled tracking button. In-game visual
+  acceptance remains pending; mocked UI tests do not establish game rendering.
+- For a safe visual check, exit WoW, install the new layout-fix addon bundle into
+  an isolated test client, then log into a separate test guild or test realm. Open
+  `/fs`, switch between Raid Schedule and Crafter Search, and check that their
+  headings never overlap; inspect the schedule with and without a tracked run.
+  Close WoW before restoring the previous test addon folders. Do not copy a test
+  helper into a production account or test guild traffic on a production character.
+  Report the observed layout and any addon error text without sharing credentials.
+
+#### Maintainer feedback: planning and time display
+
+- The maintainer requested account-specific website timezones defaulted from the
+  viewing device, Forever item-name autocomplete, hard reserves during draft
+  creation, optional item picks, and a chosen occurrence date with its time
+  derived from the recurring raid plan.
+- Item search uses the public Warcraft Forever item data service rather than an
+  undocumented Wowhead search API, with existing Wowhead Forever links retained.
+  Search sends the entered item name to that service; numeric IDs remain usable.
+- The desktop sync message no longer says locked snapshots and previews are
+  unusable in game. `PLAN_CHANGED_AFTER_START` means an occurrence predates the
+  plan's latest save; it remains unavailable to avoid inventing past schedules.
+- Website accounts store a preferred time zone. The first signed-in browser
+  initializes it from its device's configured time zone; later devices do not
+  overwrite it. Settings can change it. Dated timestamps use that preference;
+  recurring schedule fields remain in the plan's explicitly labeled time zone,
+  with the next start shown in the viewer's time zone.
+- New loot drafts choose a raid plan and an occurrence date in the plan's time
+  zone. The server derives the instance and start time, rejects ambiguous or
+  missing daylight-saving times, and atomically creates the link and optional
+  hard reserves. All individual soft picks may be left empty. A draft retains its
+  dated start if the recurring plan later changes; officers must review existing
+  drafts rather than assuming that a schedule edit rewrites past snapshots.
+- Automated checks do not replace the maintainer's website, sync, or controlled
+  multiplayer acceptance. This remains a test candidate, not a release.
+
+#### Maintainer feedback: recipient groups and raid inspection
+
+- Both new-draft and existing-draft hard-reserve selectors place the linked
+  raid's lineup and bench first, then a divider and other synced characters.
+  Each section is alphabetical; changing the linked plan refreshes the groups.
+  Guests remain separate, and characters outside the lineup are not removed
+  from officer choices.
+- Account and Team Builder timezones now use actual dropdowns. UTC and saved
+  aliases remain selectable even when absent from the browser's standard list.
+- Clicking an in-game schedule row opens a read-only, scrollable roster with
+  names, groups, slots, roles and bench, plus its plan name, instance and
+  recurring schedule. Back restores the list; removed plans close stale details.
+  The existing summary transport does not include a timezone or end time, so
+  the addon labels this as plan time and points to the website, not server time.
+- A schedule plan is not a locked loot snapshot. An empty Loot Raids view now
+  explains the explicit website lock -> logout -> desktop sync -> login flow.
+  Nothing automatically locks a draft or bypasses snapshot authorization.
+- Workspace typecheck, six loot-control web tests, web build and Docker web
+  build passed. All 28 addon test files passed under Lua 5.1; module syntax
+  checks passed. Browser checks with fictional mocked data verified account
+  timezone saving and recipient grouping in creation/editing, including a
+  plan-link change without a new lock revision. Game rendering and controlled
+  multiplayer acceptance remain pending.
+- Checkpoint gate: maintainer checks the dropdowns, clicks the in-game roster,
+  and explicitly locks/syncs a disposable draft. Suggested eventual commit
+  message: `Make raid planning choices clearer and show raid rosters in game`.
+  Version preparation remains deferred until the maintainer requests a commit.
+- Maintainer reported that the in-game display is visible and a locked loot
+  raid could be selected. This confirms those local checks, not real multiplayer
+  rolls or announcements. Lock/Reopen and Archive now have distinct padded,
+  bordered button styles with hover, keyboard focus and disabled states;
+  their actions and confirmation requirements are unchanged.
+- Button styling follow-up: workspace typecheck, six loot-control tests, web
+  and Docker web builds passed. A mocked browser check verified visible borders,
+  padding, primary hover feedback and narrow-screen fit without changing raid
+  state. The local website and deployment ZIP were refreshed; the API, database
+  and addons were not changed by this styling-only update.
+
+#### Maintainer acceptance: non-deferred local handoff (2026-12-08)
+
+- The maintainer confirmed the latest button styling works and reported
+  completing the handoff with all non-deferred checks working. Record the
+  local acceptance gate as passed, including the previously confirmed
+  in-game display and locked-raid selection. This is maintainer-reported
+  acceptance, not a new automated run or individual per-case execution log.
+- Earlier pending local visual-acceptance notes are superseded by this report.
+  Deferred controlled multiplayer/game checks remain open: real guild
+  transport/permissions, roll eligibility and announcements, instance capture,
+  and offline/conflict workflows in that environment. The isolated fixture
+  cannot prove these; release/distribution readiness remains blocked on them.
+- No commit or release was authorized. Version preparation remains pending
+  until the maintainer requests a commit; no code or test artifacts changed
+  for this acceptance-record update.
+
+#### Release checkpoint: 1.5.0 preparation (2026-12-08)
+
+- The maintainer explicitly selected the normal Release channel and requested
+  full builds, version preparation, a PR description and a private Desktop
+  migration guide. Clarification: leave all changes uncommitted and provide
+  the commit message. No push, merge, tag or publication is authorized.
+- Versions: main addon/bundle 1.5.0; Desktop/API/web/shared types 1.2.0;
+  unchanged AppHelper 1.0.0 and root metadata 1.0.0. API/web/shared versions
+  were already prepared on the branch; they were not incremented twice.
+- Both addon junctions now target this checkout's normal source folders,
+  restored with the existing linking script while WoW/Desktop were closed.
+  TOCs match the prepared component versions. Restored SavedVariables and
+  Desktop credentials/configuration were not read or modified.
+- Full release packager/typecheck, both Docker builds, 65 API tests, 29 web
+  tests, 47 Desktop tests and 28 Lua 5.1 test files passed. One opt-in live
+  updater test was skipped. ZIP source checks covered 506 files; Desktop
+  package content/version checks passed. Unsigned executables were not
+  installed or launched against restored production data.
+- Acceptance gate for committing the prepared source: passed automated checks
+  and previously reported local acceptance, with deferred multiplayer gaps
+  explicitly retained in release notes. Version preparation is complete.
+  Suggested message: `Add tiered loot planning and in-game raid tracking`.
+- Publication/deployment remain separate maintainer actions. The migration
+  guide explains backup-first server upgrades, one-time ADMIN guild binding
+  for existing plans, production URL selection and safe first sync. No full
+  production-database migration rehearsal or controlled real raid was performed.

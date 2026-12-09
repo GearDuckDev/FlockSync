@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { LockedOverrideFields } from "./lockedOverride.js";
+import { HardReserveCreateSchema } from "./hardReserves.js";
+import { RaidOccurrenceQuerySchema } from "./raidOccurrence.js";
 
 const EpochSchema = z.number().int().min(0).max(253402300799);
 
@@ -34,6 +36,13 @@ const draftFields = {
 
 export const LootSessionDraftInputSchema = z.object(draftFields).strict();
 export type LootSessionDraftInput = z.infer<typeof LootSessionDraftInputSchema>;
+
+export const PlannedLootDraftSchema = RaidOccurrenceQuerySchema.extend({
+  name: draftFields.name,
+  tiers: TiersSchema,
+  hardReserves: z.array(HardReserveCreateSchema).max(500)
+}).strict();
+export type PlannedLootDraft = z.infer<typeof PlannedLootDraftSchema>;
 
 export const LootSessionDraftUpdateSchema = LootSessionDraftInputSchema.extend({
   expectedRevision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),

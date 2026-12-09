@@ -3,6 +3,7 @@ import type { Character, LootSessionDraft, SoftReserveSession } from '@flocksync
 import { useAuth } from './AuthContext';
 import { SoftReserveEditor } from './components/loot/SoftReserveEditor';
 import { fetchSoftReserveSession, fetchSoftReserveSessions } from './lib/apiSoftReserves';
+import { Timestamp } from './components/Timestamp';
 
 const button = 'rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50';
 
@@ -49,7 +50,7 @@ export const SoftReservesPage = ({ roster, onDirty }: {
     <ul className="space-y-2">
       {sessions.slice(0, 20).map((session) => <li key={session.id}>
         <button type="button" className={`${button} w-full text-left`} disabled={busy} onClick={() => void choose(session.id)}>
-          {session.name} — {session.instanceName} — {new Date(session.scheduledAt * 1000).toISOString().replace('T', ' ').slice(0, 19)} UTC
+          {session.name} — {session.instanceName} — <Timestamp epoch={session.scheduledAt} />
         </button>
       </li>)}
       {loading && <li role="status">Loading loot raids…</li>}

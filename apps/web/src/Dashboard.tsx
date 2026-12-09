@@ -87,7 +87,7 @@ export const Dashboard = (): React.JSX.Element => {
       {activeTab === 'crafters' && <CrafterDirectoryPage data={data} />}
       {activeTab === 'goals' && <GearGoalsPage data={data} />}
       {activeTab === 'attunements' && <AttunementsPage data={data} canManage={canManage} onCreateTask={startTask} />}
-      {activeTab === 'ledger' && <LootAttendancePage data={data} />}
+      {activeTab === 'ledger' && <LootAttendancePage data={data} canManage={canManage} />}
       {activeTab === 'lootDrafts' && canManage && <LootSessionsPage onDirty={setLootDirty} />}
       {activeTab === 'softReserves' && <SoftReservesPage roster={data.roster} onDirty={setLootDirty} />}
       {activeTab === 'theme' && <ThemeSettingsPage />}
