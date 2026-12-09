@@ -213,7 +213,8 @@ along with the other core decisions and feasibility findings.
 | C-04A | IN_PROGRESS | Store dated raid runs and audited corrections; preserve old records as unknown. | C-04A.1/.2 supply the manual API foundation. Automatic occurrence generation and offline run identity/merge and tombstone protection need C-04B/C before this gate can pass. |
 | C-04B.1 | DONE | Add a private manual-run roster capture foundation. | Committed as `8a49d5d`; Lua 5.1 syntax and focused regressions, workspace typecheck and isolated addon candidates passed. Combined game acceptance remains pending. |
 | C-04B.2 | DONE | Provide an officer-only dated occurrence preview. | Committed as `c4103fb`; seven focused API regressions, affected build and workspace typecheck passed; server candidate packaged and checked. |
-| C-04B.3 | READY | Transfer dated previews to the collector helper file. | Ten focused API and ten desktop tests, including a real isolated API-to-helper round trip, passed; API/desktop builds, workspace typecheck and development candidates passed. In-game use, durable guild binding, version preparation and combined game acceptance remain pending. |
+| C-04B.3 | DONE | Transfer dated previews to the collector helper file. | Committed as `c77b47a`; automated bridge tests passed. In-game use and combined game acceptance remain pending. |
+| C-04B.4 | READY | Bind raid plans to their guild and prevent cross-guild sync switches. | API production and desktop bridge regressions, migration/backup/restore, affected builds, typecheck and development candidates; administrator review, in-game use and combined game acceptance remain pending. |
 | C-04B | IN_PROGRESS | Let a collector start a scheduled or officer-triggered unscheduled raid and capture participants and loot offline. | Record event-driven roster changes and scheduled assigned bench, survive logout/sync, reject ambiguous runs, preserve confirmed awards and separately label initial-looter messages. |
 | C-04C | TODO | Add dated raid history, corrections and scheduled-only statistics on the website. | One verified occurrence per denominator; unverified and unknown records excluded; officer/admin editing and audited deletion of runs and individual history; error and conflict handling. |
 | C-04D | TODO | Verify the complete scheduled-history flow and prepare test candidates. | Lua, API, desktop and web regressions; typecheck and affected builds; migration and backup/restore checks; isolated candidates and controlled game acceptance. |
@@ -703,20 +704,51 @@ data to simulate the new behavior.
   create history. Invalid time zones and more than 100 raid teams are surfaced rather
   than silently skipped or truncated. Desktop writes the validated response to the
   helper and reports invalid plans, unavailable previews and older servers.
-- Within the sync transaction, a mismatching known guild prevents the entire new-client
-  sync; matching guild names on connected realms remain supported. Old clients do not
-  receive the new field and retain their prior sync behavior. **Limitation:** legacy
-  sync can still change the server's shared guild identity; raid plans do not yet have
-  durable guild ownership. Do not enable in-game selection or treat this as protection
-  against cross-version guild switches until that binding and conflict handling are
-  addressed. Helper timestamp, reset, authorization, duplicate and stale-snapshot
-  checks are also required before the addon uses these previews.
+- C-04B.4 subsequently added durable plan ownership and rejects a different known guild
+  for both old and new clients. Old clients still do not receive the new preview field.
+  Helper timestamp, reset, authorization, duplicate and stale-snapshot checks are still
+  required before the addon uses these previews.
 - Ten focused API tests and ten desktop tests passed, including concurrent guild
   bootstrap, deleted history, old-server compatibility and a real disposable
   API-to-desktop-to-helper round trip. API and desktop builds and workspace typecheck
   passed. The server ZIP and unsigned isolated desktop candidates were rebuilt and
   their packaged source checked. Test services stopped; no production data, deployment,
   publication or manual game acceptance was involved.
+
+#### C-04B.4: durable raid-plan guild binding
+
+- New plans bind to the current server guild at creation. Plans created before the first
+  guild sync, and all existing plans when upgrading, remain unbound: an old server's guild
+  identity may have changed, so migration must not guess ownership. The first valid guild
+  sync can establish the identity even when unbound plans exist; previews remain unavailable
+  until every RAID plan is reviewed. A different named guild is rejected atomically for
+  old and new sync clients; same-name connected-realm collectors remain supported.
+- An administrator must independently verify each unbound plan belongs to the displayed
+  server guild. The admin-only API exposes `GET /api/raids/:id/guild-binding` and
+  `POST /api/raids/:id/guild-binding` with `expectedGuildName` and a review `reason`.
+  The POST fails if the guild changed or the plan is already bound; it records the actor,
+  timestamp and reason. There is no website review screen or binding replacement in this
+  checkpoint. A mismatched binding needs investigation, not automatic rebinding or deletion.
+  Deleted plan bindings remain in database backups, although their API endpoint returns 404.
+- Guild names are collector-supplied identifiers, not cryptographic proof; a sync with no
+  collector guild retains legacy non-preview upload behavior. This safeguard does not
+  prove ownership or protect against an authorized collector misreporting its guild.
+  Do not enable in-game use without the freshness, authorization, reset, conflict and
+  snapshot validation described above. An administrator-friendly review workflow and
+  combined game acceptance remain distribution blockers.
+- The API production suite passed 45 tests, and eight desktop compatibility/bridge
+  tests passed, including unavailable-preview reporting and a disposable API-to-helper
+  round trip. Migration, authorization, cross-version conflict, connected realms,
+  backup, restore and wipe were exercised. API/shared/desktop builds and workspace
+  typecheck passed. Development artifacts are not published or deployed.
+- Deferred combined acceptance: in an isolated test server and profile, create a plan
+  before the first guild sync and verify the desktop reports unavailable previews.
+  Independently verify the plan and server guild, then use an admin account to inspect
+  the binding and submit the exact guild name and review reason. Confirm previews become
+  available, a different guild is rejected without changing the roster, and same-name
+  connected realms still sync. Test old-client compatibility with disposable data.
+  Report actual results/errors, stop test services, and remove only the explicitly
+  created test data/profile. Do not run these checks against production.
 
 #### C-04A.1: API storage foundation
 

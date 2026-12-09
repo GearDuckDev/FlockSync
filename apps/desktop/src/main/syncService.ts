@@ -93,6 +93,8 @@ export const syncFile = async (file: string, ctx: SyncContext): Promise<SyncLogE
     ? 'Server does not support dated raid previews yet.'
     : occurrenceSync.status === 'UNAVAILABLE'
       ? `Dated raid previews unavailable: ${occurrenceSync.reason}.`
+        + (occurrenceSync.reason === 'GUILD_IDENTITY_REQUIRED'
+          ? ' The collector/server guild or a raid plan binding needs administrator review.' : '')
       : `${occurrenceSync.occurrences.length - blocked.length} dated raid preview(s) saved; `
         + `${blocked.length} unavailable${reasons ? ` (${reasons})` : ''}; `
         + `${occurrenceSync.issues.length} plan(s) have an invalid time zone. Not yet usable in game.`;

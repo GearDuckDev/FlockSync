@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
-import { RaidDeleteDecisionSchema, RaidTeamInputSchema, RaidTeamUpdateSchema } from "@flocksync/shared-types";
+import { RaidDeleteDecisionSchema, RaidGuildBindSchema, RaidTeamInputSchema, RaidTeamUpdateSchema } from "@flocksync/shared-types";
+import { bindRaidGuild, getRaidGuildBinding } from "../services/raidGuild.service.js";
 import {
   createRaidTeam,
   deleteRaidTeam,
@@ -24,7 +25,22 @@ export const raidsRoutes: FastifyPluginAsync = async (app) => {
     if (!body.success) {
       return reply.code(400).send({ error: "Invalid raid team" });
     }
-    return reply.code(201).send(createRaidTeam(body.data));
+    return reply.code(201).send(createRaidTeam(body.data, request.user));
+  });
+
+  app.get<{ Params: { id: string } }>("/raids/:id/guild-binding", {
+    preHandler: [app.authenticate, app.requireAdmin]
+  }, async (request, reply) => getRaidGuildBinding(request.params.id)
+    ?? reply.code(404).send({ error: "Raid plan not found." }));
+
+  app.post<{ Params: { id: string } }>("/raids/:id/guild-binding", {
+    preHandler: [app.authenticate, app.requireAdmin]
+  }, async (request, reply) => {
+    const body = RaidGuildBindSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "Invalid guild binding confirmation." });
+    const result = bindRaidGuild(request.params.id, body.data.expectedGuildName, body.data.reason, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return { guildName: result.guildName };
   });
 
   app.put<{ Params: { id: string } }>("/raids/:id", {

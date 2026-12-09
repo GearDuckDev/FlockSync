@@ -4,13 +4,19 @@ import { ManualRaidHistoryCreateSchema, RaidHistoryCreateSchema, RaidHistoryDele
 import { changeRaidHistory, createManualRaidHistory, createRaidHistory, listRaidHistory,
   listRaidHistoryAudit } from "../services/raidHistory.service.js";
 import { getRaidOccurrencePreview } from "../services/raidOccurrenceLookup.js";
+import { RaidGuildConflict } from "../services/raidGuild.service.js";
 
 export const raidHistoryRoutes: FastifyPluginAsync = async (app) => {
   app.get("/raid-history/occurrence", { preHandler: [app.authenticate, app.requireOfficer] }, async (request, reply) => {
     const query = RaidOccurrenceQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: "Invalid raid occurrence query." });
-    return getRaidOccurrencePreview(query.data)
-      ?? reply.code(404).send({ error: "Raid plan not found." });
+    try {
+      return getRaidOccurrencePreview(query.data)
+        ?? reply.code(404).send({ error: "Raid plan not found." });
+    } catch (error) {
+      if (!(error instanceof RaidGuildConflict)) throw error;
+      return reply.code(409).send({ error: error.message });
+    }
   });
   app.get("/raid-history", { preHandler: app.authenticate }, async (request, reply) => {
     const query = RaidHistoryListQuerySchema.safeParse(request.query);

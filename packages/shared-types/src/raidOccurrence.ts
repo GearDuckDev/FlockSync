@@ -13,6 +13,21 @@ export const RaidOccurrenceQuerySchema = z.object({
   localDate: LocalDateSchema
 }).strict();
 
+export const RaidGuildBindSchema = z.object({
+  expectedGuildName: z.string().trim().min(1).max(100),
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+export const RaidGuildBindingStatusSchema = z.object({
+  serverGuildName: z.string().min(1).nullable(),
+  binding: z.object({
+    guildName: z.string().min(1),
+    actorId: z.string().min(1),
+    actorUsername: z.string().min(1),
+    reason: z.string().min(1),
+    timestamp: z.number().int().nonnegative()
+  }).strict().nullable()
+}).strict();
+
 const fields = { raidTeamId: z.string().uuid(), localDate: LocalDateSchema };
 export const RaidOccurrencePreviewSchema = z.discriminatedUnion("status", [
   z.object({

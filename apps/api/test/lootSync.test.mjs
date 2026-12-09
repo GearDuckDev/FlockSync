@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import Database from "better-sqlite3";
 import { startLootTestServer } from "./lootTestServer.mjs";
 
 test("loot sync is negotiated, guild-bound, complete and excludes reopened or archived raids", async (t) => {
-  const { call, token } = await startLootTestServer(t);
+  const { call, token, database } = await startLootTestServer(t);
   const now = Math.floor(Date.now() / 1000);
   const character = {
     guid: "one", name: "One Person", realm: "Realm", classId: 1, level: 60, isActive: true,
@@ -48,15 +49,21 @@ test("loot sync is negotiated, guild-bound, complete and excludes reopened or ar
   assert.deepEqual(result.body.lootSync.raids.map(({ snapshot }) => snapshot.session.id).sort(), [old, second].sort());
   assert.equal(result.body.lootSync.raids.find(({ snapshot }) => snapshot.session.id === old).revision, 3);
   assert.equal(result.body.lootSync.raids[0].snapshot.guild.name, "Guild");
-  assert.deepEqual((await sync({ ...guildPayload, collectorGuild: { name: "Other", realm: "Realm" } })).body.lootSync,
-    { status: "UNAVAILABLE", reason: "GUILD_MISMATCH" });
+  assert.equal((await sync({ ...guildPayload, collectorGuild: { name: "Other", realm: "Realm" } })).status, 409);
   const other = { ...guildPayload, exportedAt: now + 1, collectorGuild: { name: "Other", realm: "Realm" } };
   const wrong = await sync(other);
-  assert.equal(wrong.status, 200);
-  assert.deepEqual(wrong.body.lootSync, { status: "UNAVAILABLE", reason: "SNAPSHOT_GUILD_MISMATCH" });
-  assert.deepEqual((await sync(other)).body.lootSync, { status: "UNAVAILABLE", reason: "SNAPSHOT_GUILD_MISMATCH" });
+  assert.equal(wrong.status, 409);
+  assert.equal((await sync(other)).status, 409);
+  assert.equal((await call("GET", "/api/guild", token)).body.guild.name, "Guild");
   const member = (await call("POST", "/api/auth/register", undefined, {
     email: "member@example.com", username: "Member", password: "secret1"
   })).body.token;
   assert.equal((await call("POST", "/api/sync", member, guildPayload, header)).status, 403);
+  const legacyDb = new Database(database);
+  try {
+    legacyDb.prepare("UPDATE guild_identity SET name = ? WHERE id = ?").run("Other", "server");
+  } finally { legacyDb.close(); }
+  assert.deepEqual((await sync(other)).body.lootSync,
+    { status: "UNAVAILABLE", reason: "SNAPSHOT_GUILD_MISMATCH" },
+    "A historical guild switch must not expose snapshots bound to the old guild");
 });

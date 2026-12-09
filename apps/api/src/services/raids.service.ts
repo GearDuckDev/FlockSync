@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { RaidTeamSchema } from "@flocksync/shared-types";
 import type { AuthUser, RaidDeleteDecision, RaidLootLink, RaidTeam, RaidTeamInput } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { raidTeams } from "../db/schema.js";
+import { guildIdentity, raidGuildBindings, raidTeams } from "../db/schema.js";
 import { lockRow, publishIfLocked } from "./lootLocks.service.js";
 import { deleteLinkedRaid, linkedLoot } from "./raidLootLinks.service.js";
 
@@ -46,11 +46,15 @@ const toValues = (input: RaidTeamInput) => ({
 
 export const listRaidTeams = (): RaidTeam[] => db.select().from(raidTeams).all().map(toTeam);
 
-export const createRaidTeam = (input: RaidTeamInput): RaidTeam => {
+export const createRaidTeam = (input: RaidTeamInput, actor: AuthUser): RaidTeam => db.transaction((tx) => {
   const row = { id: randomUUID(), ...toValues(input) };
-  db.insert(raidTeams).values(row).run();
+  tx.insert(raidTeams).values(row).run();
+  const guild = tx.select().from(guildIdentity).get();
+  if (guild) tx.insert(raidGuildBindings).values({ raidTeamId: row.id, guildName: guild.name,
+    actorId: actor.id, actorUsername: actor.username, reason: "New plan created for server guild.",
+    timestamp: row.updatedAt }).run();
   return toTeam(row);
-};
+});
 
 export const getRaidLootLinks = (id: string) => db.transaction((tx) =>
   tx.select({ id: raidTeams.id }).from(raidTeams).where(eq(raidTeams.id, id)).get()

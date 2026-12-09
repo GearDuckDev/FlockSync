@@ -16,7 +16,7 @@ import { guildIdentity } from "../db/schema.js";
 import { KillSyncConflict } from "../services/killList.service.js";
 import { normalizeSyncRealms } from "../services/realmIdentity.js";
 import { LootAwardConflict, LootAwardResetConflict } from "../services/lootAwards.service.js";
-import { RaidOccurrenceGuildConflict } from "../services/raidOccurrenceSync.js";
+import { RaidGuildConflict } from "../services/raidGuild.service.js";
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -57,7 +57,7 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
         request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards, includeRaidOccurrences);
     } catch (error) {
       if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)
-        && !(error instanceof RaidOccurrenceGuildConflict)) throw error;
+        && !(error instanceof RaidGuildConflict)) throw error;
       request.log.warn({ by: request.user.id, error: error.message }, "Sync upload conflict");
       if (error instanceof LootAwardResetConflict) {
         return reply.code(409).send({ error: error.message, code: "LOOT_AWARDS_RESET",

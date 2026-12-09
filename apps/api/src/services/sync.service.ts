@@ -17,7 +17,8 @@ import { linkedLoot } from "./raidLootLinks.service.js";
 import { publishIfLocked } from "./lootLocks.service.js";
 import { availableLootSync } from "./lootSync.service.js";
 import { listLootAwards, uploadLootAwards } from "./lootAwards.service.js";
-import { availableRaidOccurrenceSync, RaidOccurrenceGuildConflict } from "./raidOccurrenceSync.js";
+import { availableRaidOccurrenceSync } from "./raidOccurrenceSync.js";
+import { RaidGuildConflict } from "./raidGuild.service.js";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -91,9 +92,9 @@ export const processOfficerSync = async (
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
   db.transaction((transaction) => {
-    const knownGuild = includeRaidOccurrences ? transaction.select().from(guildIdentity).get() : undefined;
+    const knownGuild = transaction.select().from(guildIdentity).get();
     if (knownGuild && payload.collectorGuild && knownGuild.name !== payload.collectorGuild.name) {
-      throw new RaidOccurrenceGuildConflict();
+      throw new RaidGuildConflict("Collector guild does not match the server guild; no data was synced.");
     }
     uploadLootAwards(transaction, payload.lootAwards ?? [], payload.collectorGuild?.name, actor, databaseResetAt, now);
     const identityChanges = new Set<string>();
@@ -238,7 +239,7 @@ export const processOfficerSync = async (
           ? lootSync.reason : "GUILD_IDENTITY_REQUIRED" as const }
     } : {}),
     ...(includeRaidOccurrences ? { raidOccurrenceSync: sameGuild
-      ? availableRaidOccurrenceSync(now)
+      ? availableRaidOccurrenceSync(now, guild.name)
       : { status: "UNAVAILABLE" as const,
         reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const }
     } : {}),

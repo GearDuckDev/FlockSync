@@ -64,13 +64,21 @@ test('real API and desktop transfer and clear locked loot in an isolated helper 
         isActive = true, role = { primaryRole = "DPS", offSpecEnabled = false, updatedAt = ${now} },
         gear = { items = {}, updatedAt = ${now} }, lastSeenAt = ${now} }}
     }`);
-    const context = { apiBaseUrl: origin, token };
-    assert.equal((await syncFile(file, context)).status, 'SUCCESS');
     const team = RaidTeamSchema.parse(await call('/raids', 'POST', {
       teamType: 'RAID', name: 'Team', instanceName: 'Example', raidSize: 10, scheduledDay: 'MON',
       startTime: '20:00', endTime: '23:00', timezone: 'UTC', targetTanks: 1, targetHealers: 2, targetDps: 7,
       assignments: [], benchGuids: ['one'],
     }, token));
+    const context = { apiBaseUrl: origin, token };
+    const unbound = await syncFile(file, context);
+    assert.equal(unbound.status, 'ERROR');
+    assert.match(unbound.message, /raid plan binding needs administrator review/i);
+    const unboundHelper = ServerReturnPayloadSchema.parse(luaToJs(parseLuaAssignment(await readFile(helper, 'utf8'), 'FlockSyncHelperDB')));
+    assert.deepEqual(unboundHelper.raidOccurrenceSync, { status: 'UNAVAILABLE', reason: 'GUILD_IDENTITY_REQUIRED' });
+    await call(`/raids/${team.id}/guild-binding`, 'POST', {
+      expectedGuildName: 'Guild', reason: 'Reviewed existing raid plan',
+    }, token);
+    assert.equal((await syncFile(file, context)).status, 'SUCCESS');
     const raid = LootSessionDraftSchema.parse(await call('/loot/sessions', 'POST', {
       name: 'Raid', instanceName: 'Example', scheduledAt: 1800000000, tiers: [{ name: 'First', picks: 1 }],
     }, token));

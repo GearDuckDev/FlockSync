@@ -68,6 +68,14 @@ test("occurrence preview is officer-only and detects existing and deleted histor
     scheduledDay: weekdays[future.getUTCDay()], startTime: "20:00", endTime: "23:00", timezone: "UTC",
     targetTanks: 1, targetHealers: 2, targetDps: 7, assignments: [], benchGuids: ["bench"]
   };
+  const now = Math.floor(Date.now() / 1000);
+  assert.equal((await call("POST", "/api/sync", token, {
+    addonVersion: "test", exportedAt: now, collectorGuild: { name: "Guild", realm: "Realm" },
+    officerCharacter: { guid: "one", name: "One Person", realm: "Realm", classId: 1, level: 60,
+      isActive: true, role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: now },
+      gear: { items: [], updatedAt: now }, lastSeenAt: now },
+    characters: []
+  })).status, 200);
   const created = await call("POST", "/api/raids", token, plan);
   assert.equal(created.status, 201);
   const url = `/api/raid-history/occurrence?raidTeamId=${created.body.id}&localDate=${date}`;

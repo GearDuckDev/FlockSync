@@ -36,7 +36,7 @@ test("migrations initialize fresh DBs, adopt legacy rows, and are idempotent", a
       }
       migrateDatabase(db);
       migrateDatabase(db);
-      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 16);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 17);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_sessions").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 0);
       assert.equal(db.prepare("SELECT count(*) AS n FROM loot_awards").get().n, 0);
@@ -87,7 +87,7 @@ test("upgrading a prior loot-branch database preserves drafts and adopts main mi
       .run("audit", "kept", 1, "officer", "Officer", "CREATED", "Draft created", null, "{}", 100);
     migrateDatabase(db);
     migrateDatabase(db);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 17);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get().n, 18);
     assert.equal(db.prepare("SELECT name FROM loot_sessions WHERE id = ?").get("kept").name, "Raid");
     assert.equal(db.prepare("SELECT count(*) AS n FROM loot_session_audit").get().n, 1);
     assert.ok(db.pragma("table_info(character_ownerships)").some((column) => column.name === "revision"));

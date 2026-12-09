@@ -1,20 +1,21 @@
 import { and, gte, inArray, lte } from "drizzle-orm";
 import type { RaidOccurrenceSync } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { raidHistory } from "../db/schema.js";
+import { raidGuildBindings, raidHistory } from "../db/schema.js";
 import { addOccurrenceDays, buildRaidOccurrenceSync } from "./raidOccurrenceWindow.js";
 import { listRaidTeams } from "./raids.service.js";
 
-export class RaidOccurrenceGuildConflict extends Error {
-  constructor() {
-    super("Collector guild does not match the server guild; no data was synced.");
-  }
-}
-
-export const availableRaidOccurrenceSync = (now: number): RaidOccurrenceSync => {
+export const availableRaidOccurrenceSync = (now: number, guildName: string): RaidOccurrenceSync => {
   const teams = listRaidTeams().filter((team) => team.teamType === "RAID");
   if (teams.length > 100) return { status: "UNAVAILABLE", reason: "TOO_MANY_RAID_TEAMS" };
   if (teams.length === 0) return { status: "AVAILABLE", occurrences: [], issues: [] };
+  const bindings = db.select().from(raidGuildBindings).where(
+    inArray(raidGuildBindings.raidTeamId, teams.map((team) => team.id))
+  ).all();
+  if (teams.some((team) => !bindings.some((binding) =>
+    binding.raidTeamId === team.id && binding.guildName === guildName))) {
+    return { status: "UNAVAILABLE", reason: "GUILD_IDENTITY_REQUIRED" };
+  }
   const utcToday = new Date(now * 1000).toISOString().slice(0, 10);
   const rows = db.select({ raidTeamId: raidHistory.raidTeamId, localDate: raidHistory.localDate })
     .from(raidHistory).where(and(
