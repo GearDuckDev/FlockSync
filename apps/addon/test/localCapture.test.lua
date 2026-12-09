@@ -222,6 +222,14 @@ fire("QUEST_TURNED_IN", 7848)
 assert(#timers == 1, "Tracked attunement quest turn-ins must schedule a scan")
 drainTimers()
 drainTickers()
+timers = {}
+fire("QUEST_ACCEPTED", 6502)
+assert(#timers == 1, "Accepting a tracked attunement quest must schedule a scan")
+drainTimers()
+drainTickers()
+timers = {}
+fire("QUEST_ACCEPTED", 999999)
+assert(#timers == 0, "Unrelated quest acceptance must not schedule a scan")
 
 -- 2. Raid Ledger: ignore rolls/crafts, preserve two-part officer names, deduplicate minute boundaries
 function IsInInstance() return true, "raid" end

@@ -34,6 +34,8 @@ frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("UPDATE_INSTANCE_INFO")
 pcall(frame.RegisterEvent, frame, "QUEST_TURNED_IN")
+-- Starting a later chain quest proves earlier steps are complete.
+pcall(frame.RegisterEvent, frame, "QUEST_ACCEPTED")
 frame:RegisterEvent("TRADE_SKILL_SHOW")
 -- CRAFT_SHOW does not exist on every client build; skip it instead of erroring.
 pcall(frame.RegisterEvent, frame, "CRAFT_SHOW")
@@ -62,6 +64,11 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         scanProfessionsSoon("craft")
     elseif event == "QUEST_TURNED_IN" then
         if arg1 == nil or not ns.IsAttunementQuest or ns.IsAttunementQuest(arg1) then
+            scheduleScan()
+        end
+    elseif event == "QUEST_ACCEPTED" then
+        -- Older clients pass (questLogIndex, questId); modern ones pass (questId).
+        if ns.IsAttunementQuest and (ns.IsAttunementQuest(arg1) or ns.IsAttunementQuest(arg2)) then
             scheduleScan()
         end
     elseif event == "PLAYER_LEVEL_UP"

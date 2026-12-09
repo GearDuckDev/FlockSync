@@ -9,31 +9,25 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.5.0` (Release channel; publication pending) |
-| Desktop | `1.2.0` (updated) |
-| API + web / server | `1.2.0` (updated) |
-| Main addon | `1.5.0` (updated) |
+| Combined GitHub tag | `v1.5.1` (Release channel; candidate) |
+| Desktop | `1.2.0` (unchanged) |
+| API + web / server | `1.2.0` (unchanged) |
+| Main addon | `1.5.1` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
-| Shared types | `1.2.0` (updated) |
+| Shared types | `1.2.0` (unchanged) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Tiered website soft reserves, officer hard reserves and locked raid snapshots
-  now support eligible in-game rolls and explicit officer-confirmed loot awards.
-- Officers can track scheduled and explicitly started unscheduled raids, sync
-  their history, and review verified attendance separately from legacy records.
-- Website timezone preferences, Forever item search, grouped reserve recipients
-  and clickable addon raid rosters improve raid planning.
-- Upgrade the server before Desktop/addons; preserve the existing database,
-  configuration and SavedVariables. AppHelper is unchanged. See the migration
-  instructions and deferred multiplayer checks in the current release notes.
-- The previous published combined release is `v1.4.0`. Prepare this bundle with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.5.0`. Use the normal Release
-  channel, not a GitHub prerelease, as explicitly requested by the maintainer.
-- Local non-deferred acceptance is maintainer-reported passed. Real multiplayer
-  rolls, guild transport and raid-instance capture/recovery remain unverified;
-  publishing does not convert those deferred checks into passed results.
+- Correct Onyxia quest tracking and infer earlier prerequisites from later
+  progress. Accept either recorded Molten Core attunement quest ID.
+- Existing 1.5.0 installations need only the main addon update. Preserve
+  SavedVariables. Earlier upgrades still require the migration guidance.
+- The previous published combined release is `v1.5.0`. When explicitly preparing
+  the release, use `.\scripts\package-release.ps1 -ReleaseVersion 1.5.1`.
+  Use the normal Release channel, not a GitHub prerelease.
+- In-game attunement verification and real multiplayer rolls, guild transport
+  and raid-instance capture/recovery remain unverified.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
