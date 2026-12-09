@@ -1,6 +1,7 @@
 import { AuthUserRoleEnum, type AuthUserRole, type ManagedUser } from '@flocksync/shared-types';
 import { Crown, Trash2 } from 'lucide-react';
 import { InfoTip } from '../InfoTip';
+import { Timestamp } from '../Timestamp';
 
 interface Props {
   users: ManagedUser[];
@@ -12,8 +13,6 @@ interface Props {
   onRename: (user: ManagedUser) => void;
   onRemove: (user: ManagedUser) => void;
 }
-
-const formatDate = (epoch: number): string => new Date(epoch * 1000).toLocaleDateString();
 
 export const AdminUserCards = ({
   users, loading, meId, isRootAdmin, busyId, onChangeRole, onRename, onRemove,
@@ -45,7 +44,7 @@ export const AdminUserCards = ({
               </div>
               <div className="truncate text-xs text-slate-400">{u.email}</div>
             </div>
-            <span className="shrink-0 text-xs text-slate-500">{formatDate(u.createdAt)}</span>
+            <span className="shrink-0 text-xs text-slate-500"><Timestamp epoch={u.createdAt} dateOnly /></span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">

@@ -57,6 +57,83 @@
       "when": 1793943953407,
       "tag": "0007_ambiguous_jack_murdock",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796537315034,
+      "tag": "0008_loot_session_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796538447057,
+      "tag": "0009_colossal_chronomancer",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796539671095,
+      "tag": "0010_shocking_marvex",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796542714376,
+      "tag": "0011_deep_yellowjacket",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796546947310,
+      "tag": "0012_sturdy_blackheart",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796617984627,
+      "tag": "0013_powerful_titanium_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796618022342,
+      "tag": "0014_flowery_titanium_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796618463885,
+      "tag": "0015_previous_sinister_six",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796780003229,
+      "tag": "0016_famous_vermin",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796780853642,
+      "tag": "0017_square_mantis",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796787430684,
+      "tag": "0018_equal_invisible_woman",
+      "breakpoints": true
     }
   ]
 }

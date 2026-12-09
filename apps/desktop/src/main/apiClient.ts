@@ -1,12 +1,13 @@
 import {
   LoginResponseSchema,
+  LootAwardResetConflictSchema,
   ServerReturnPayloadSchema,
   type LoginResponse,
   type OfficerSyncPayload,
   type ServerReturnPayload,
 } from '@flocksync/shared-types';
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; databaseResetAt?: number };
 
 const base = (url: string): string => url.trim().replace(/\/+$/, '');
 
@@ -23,6 +24,10 @@ const request = async (url: string, init: RequestInit): Promise<ApiResult<unknow
     const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) {
+      const reset = res.status === 409 ? LootAwardResetConflictSchema.safeParse(body) : undefined;
+      if (reset?.success) {
+        return { ok: false, error: `HTTP 409: ${reset.data.error}`, databaseResetAt: reset.data.databaseResetAt };
+      }
       const msg = typeof body === 'object' && body !== null
         ? 'error' in body ? String(body.error) : 'message' in body ? String(body.message) : res.statusText
         : res.statusText;
@@ -52,7 +57,13 @@ export const apiSync = async (
 ): Promise<ApiResult<ServerReturnPayload>> => {
   const res = await request(`${base(apiBaseUrl)}/api/sync`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: {
+      'content-type': 'application/json', authorization: `Bearer ${token}`,
+      'x-flocksync-loot-snapshots': '1',
+      'x-flocksync-loot-awards': '1',
+      'x-flocksync-raid-occurrences': '1',
+      'x-flocksync-raid-history': '1',
+    },
     body: JSON.stringify({ ...payload, includeHelperReleases: true }),
   });
   if (!res.ok) return res;
@@ -62,6 +73,23 @@ export const apiSync = async (
   }
   if (parsed.success && payload.sharedKillObservations !== undefined && parsed.data.sharedKillObservations === undefined) {
     return { ok: false, error: 'Server omitted shared observations. Update the server before syncing this candidate.' };
+  }
+  if (parsed.success && payload.lootAwards?.length) {
+    const synced = parsed.data.lootAwardSync;
+    if (!synced || synced.status !== 'AVAILABLE') {
+      return { ok: false, error: 'Server did not confirm loot awards; update or verify the server and retry sync.' };
+    }
+    const returned = new Map(synced.awards.map((award) => [award.id, JSON.stringify(award)]));
+    if (payload.lootAwards.some((award) => returned.get(award.id) !== JSON.stringify(award))) {
+      return { ok: false, error: 'Server did not acknowledge every loot award; retry sync.' };
+    }
+  }
+  if (parsed.success && payload.raidHistory?.runs.length) {
+    const synced = parsed.data.raidHistorySync;
+    if (!synced || synced.results.length !== payload.raidHistory.runs.length
+      || payload.raidHistory.runs.some((run) => !synced.results.some((result) => result.clientId === run.clientId))) {
+      return { ok: false, error: 'Server did not acknowledge every raid history run; local records were preserved.' };
+    }
   }
   return parsed.success ? { ok: true, data: parsed.data } : { ok: false, error: 'Unexpected sync response from server' };
 };

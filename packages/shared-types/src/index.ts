@@ -58,6 +58,42 @@ export type { AttunementChain, AttunementStep } from "./attunements.js";
 
 export { AttendanceRecordSchema, LootRecordSchema } from "./ledger.js";
 export type { AttendanceRecord, LootRecord } from "./ledger.js";
+export { RaidHistorySchema, RaidHistoryCreateSchema, RaidHistoryUpdateSchema,
+  LegacyRaidHistorySchema, ManualRaidHistoryCreateSchema, RaidHistoryContentsSchema,
+  RaidHistoryOccurrenceConfirmSchema, RaidHistoryDeleteSchema,
+  RaidHistoryListQuerySchema, RaidHistoryLootSchema, RaidHistorySyncRunSchema,
+  RaidHistorySyncUploadSchema, RaidHistorySyncResponseSchema, RaidHistorySyncResultSchema } from "./raidHistory.js";
+export type { RaidHistory, RaidHistoryContents, RaidHistoryCreate, RaidHistoryUpdate, RaidHistoryDelete,
+  RaidHistoryListQuery, ManualRaidHistoryCreate, RaidHistoryOccurrenceConfirm, RaidHistorySyncRun, RaidHistorySyncUpload,
+  RaidHistorySyncResponse } from "./raidHistory.js";
+export { RaidGuildBindSchema, RaidGuildBindingStatusSchema, RaidOccurrenceQuerySchema,
+  RaidOccurrencePreviewSchema, RaidOccurrenceSyncSchema } from "./raidOccurrence.js";
+export type { RaidOccurrenceQuery, RaidOccurrencePreview, RaidOccurrenceSync } from "./raidOccurrence.js";
+export { LootAwardSchema, LootAwardsSchema, LootAwardResetConflictSchema, LootAwardSyncSchema } from "./lootAwards.js";
+export type { LootAward, LootAwardSync } from "./lootAwards.js";
+
+export {
+  LootReservationTierSchema, LootSessionDraftInputSchema, LootSessionDraftUpdateSchema,
+  LootSessionDraftSchema, LootSessionIdParamsSchema, LootSessionListQuerySchema,
+  LootSessionAuditSchema
+} from "./lootSessions.js";
+export type {
+  LootReservationTier, LootSessionDraftInput, LootSessionDraftUpdate,
+  LootSessionDraft, LootSessionListQuery, LootSessionAudit
+} from "./lootSessions.js";
+export {
+  HardReserveCreateSchema, HardReserveRemoveSchema, HardReserveParamsSchema,
+  HardReserveSchema, HardReserveAuditSchema
+} from "./hardReserves.js";
+export type { HardReserve, HardReserveCreate } from "./hardReserves.js";
+export {
+  RaidPlanLinkInputSchema, SoftReserveCreateSchema, SoftReserveUpdateSchema, SoftReserveRemoveSchema, SoftReserveSchema,
+  SoftReserveSessionSchema, SoftReserveParamsSchema
+} from "./softReserves.js";
+export type { SoftReserve, SoftReserveCreate, SoftReserveUpdate, SoftReserveSession } from "./softReserves.js";
+export { LootSnapshotSchema, LootLockStateSchema, LootLockActionSchema, LootLockHistorySchema, LootSyncSchema } from "./lootSnapshots.js";
+export { LockedOverrideFields } from "./lockedOverride.js";
+export type { LootSnapshot, LootLockState, LootSync } from "./lootSnapshots.js";
 
 export { OfficerTaskInputSchema, OfficerTaskSchema, TaskStatusEnum } from "./tasks.js";
 export type { OfficerTask, OfficerTaskInput, TaskStatus } from "./tasks.js";
@@ -72,7 +108,11 @@ export {
   RaidSizeEnum,
   RaidSlotAssignmentSchema,
   RaidTeamInputSchema,
+  RaidTeamUpdateSchema,
   RaidTeamSchema,
+  RaidLootLinkSchema,
+  RaidDeleteDecisionSchema,
+  RosterPurgeSchema,
   TeamTypeEnum
 } from "./raids.js";
 export type {
@@ -80,7 +120,9 @@ export type {
   RaidSize,
   RaidSlotAssignment,
   RaidTeam,
-  RaidTeamInput
+  RaidTeamInput,
+  RaidLootLink,
+  RaidDeleteDecision
 } from "./raids.js";
 
 export { RosterQuerySchema, RosterStatusUpdateSchema } from "./roster.js";
@@ -132,3 +174,8 @@ export type { SharedKillEntry } from "./killList.js";
 export { groupCharacters, characterGroupKey, type CharacterGroup } from "./characterGroups.js";
 export { KillObservationSchema, KillObservationsSchema, type KillObservation } from "./killObservations.js";
 export { formatRealm, isServerRealm, serverIdFromGuid } from "./realm.js";
+export { ForeverItemManifestSchema, ForeverItemSearchSchema } from "./foreverItems.js";
+export type { ForeverItem } from "./foreverItems.js";
+export { TimezoneSchema, TimezonePreferenceSchema, SetTimezoneSchema } from "./timezone.js";
+export { PlannedLootDraftSchema } from "./lootSessions.js";
+export type { PlannedLootDraft } from "./lootSessions.js";

@@ -7,6 +7,7 @@ ns.Snapshot = {
     goalsByItem = {},
     upcomingRaids = {},
     craftersIndex = {},
+    raidOccurrenceSync = nil,
     serverTimestamp = 0,
     origin = nil,
 }
@@ -26,6 +27,7 @@ function ns.ApplyDatabaseReset(resetAt)
         or resetAt > GetServerTime() + 300 then
         return false
     end
+    if ns.QuarantineResetLootAwards then ns.QuarantineResetLootAwards(resetAt) end
     FlockSyncDB.databaseResetAt = resetAt
     FlockSyncDB.profiles = {}
     FlockSyncDB.accountCharacters = {}
@@ -72,6 +74,7 @@ rebuild = function(source, origin)
     snapshot.goalsByItem = {}
     snapshot.upcomingRaids = {}
     snapshot.craftersIndex = {}
+    snapshot.raidOccurrenceSync = source.raidOccurrenceSync
     snapshot.serverTimestamp = source.serverTimestamp or 0
     snapshot.origin = origin
 

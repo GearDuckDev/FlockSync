@@ -1,4 +1,11 @@
 import { relations } from "drizzle-orm";
+export { raidHistory, raidHistoryAudit, legacyLedgerTombstones } from "./raidHistorySchema.js";
+export { raidGuildBindings } from "./raidGuildSchema.js";
+export { raidOccurrenceIssued } from "./raidOccurrenceSchema.js";
+export {
+  lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
+  lootLockStates, lootLockHistory, lootAwards
+} from "./lootSchema.js";
 import {
   integer,
   primaryKey,
@@ -30,6 +37,11 @@ export const themeDefaults = sqliteTable("theme_defaults", {
 export const userThemes = sqliteTable("user_themes", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   themeJson: text("theme_json").notNull()
+});
+
+export const userTimezones = sqliteTable("user_timezones", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  timezone: text("timezone").notNull()
 });
 
 export const characters = sqliteTable("characters", {

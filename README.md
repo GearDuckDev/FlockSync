@@ -74,6 +74,11 @@ until WoW is closed, verifies the official download, keeps a backup in
 - Complete a first-time walkthrough to choose your role, main, and feature toggles.
 - Share gear, roles/off-spec, availability, lockouts, professions, goals, and attunements.
 - View returned raid assignments and standby placement.
+- Click scheduled raids to inspect their roster, groups, roles and bench.
+- Select locked loot raids and run tiered reserve rolls with officer confirmation.
+- Explicitly track scheduled or unscheduled raids, then sync their attendance
+  and loot history through Desktop. See the current release notes for setup
+  and outstanding multiplayer validation.
 - Search guild crafters, see relevant crafting/goal tooltip lines, and find matching goals.
 - Use officer invite tools, subject to WoW's normal group/leadership restrictions.
 - Open Features with `/fs`; open Options with `/fs options` or minimap right-click.
@@ -208,6 +213,7 @@ broadcasting pause until Finish. Existing saved choices are preserved.
 | Gear Goals | Find players chasing the same item or sharing run-note keywords |
 | Attunements | Group by the main's step; expand initially collapsed alts to see their individual progress |
 | Loot & Attendance | Recorded loot and 30/60/90-day attendance, counting mains and alts as one player |
+| Loot Drafts | Officer-only draft raid sessions and configurable priority tiers; no reservations or in-game rolling yet |
 | Officer Tasks | Officer task board for guild-character follow-up |
 | Kill List | Signed-in users add targets, edit reasons, and remove shared entries |
 | Admin Settings | Account roles, database backup/restore, persistent backup folders, guild-data wipe, and server update notices |

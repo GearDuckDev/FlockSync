@@ -27,5 +27,5 @@ export const useLedger = (onError: (err: unknown) => void) => {
     void load();
   }, [load]);
 
-  return { loot, attendance, loading };
+  return { loot, attendance, loading, reload: load };
 };

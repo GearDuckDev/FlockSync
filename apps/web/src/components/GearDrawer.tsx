@@ -5,6 +5,7 @@ import { SLOT_NAMES, classInfo, parseItemLink } from '../lib/wow';
 import { loadItemTooltips, rescanItemTooltips } from '../lib/wowhead';
 import { OffSpec, RoleBadge, StatusBadge } from './Badges';
 import { WowheadLink } from './WowheadLink';
+import { Timestamp } from './Timestamp';
 
 export const GearDrawer = ({ character, onClose }: { character: Character; onClose: () => void }): React.JSX.Element => {
   useEffect(() => {
@@ -43,7 +44,7 @@ export const GearDrawer = ({ character, onClose }: { character: Character; onClo
           <RoleBadge role={character.role.primaryRole} />
           {character.role.offSpecEnabled && <span className="flex items-center gap-1 text-slate-400">Off-spec: <OffSpec character={character} /></span>}
         </div>
-        <p className="mt-1 text-xs text-slate-500">Gear updated {new Date(character.gear.updatedAt * 1000).toLocaleString()}</p>
+        <p className="mt-1 text-xs text-slate-500">Gear updated <Timestamp epoch={character.gear.updatedAt} /></p>
         <ul className="mt-4 divide-y divide-slate-800 text-sm">
           {items.length === 0 && <li className="py-3 text-slate-500">No gear scanned.</li>}
           {items.map((item) => {

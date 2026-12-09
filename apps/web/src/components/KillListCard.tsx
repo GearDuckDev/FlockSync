@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatRealm, KillNoteSchema, type KillObservation, type SharedKillEntry } from '@flocksync/shared-types';
 import { KillObservationHistory } from './KillObservationHistory';
+import { Timestamp } from './Timestamp';
 
 interface Props {
   entry: SharedKillEntry;
@@ -28,7 +29,7 @@ export const KillListCard = ({ entry, observations, disabled, change }: Props): 
     <article className="space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
       <div>
         <h3 className="font-semibold">{entry.name} <span className="text-sm text-slate-400">{formatRealm(entry.realm)}</span></h3>
-        <p className="text-xs text-slate-400">Added by {entry.author} &middot; Updated {new Date(entry.updatedAt * 1000).toLocaleString()}</p>
+        <p className="text-xs text-slate-400">Added by {entry.author} &middot; Updated <Timestamp epoch={entry.updatedAt} /></p>
       </div>
       <p className="whitespace-pre-wrap break-words text-sm">{entry.note || 'No reason provided.'}</p>
       <KillObservationHistory entry={entry} observations={observations} />

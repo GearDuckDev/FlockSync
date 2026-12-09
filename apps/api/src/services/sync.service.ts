@@ -1,16 +1,26 @@
 import type {
   Character,
+  AuthUser,
   OfficerSyncPayload,
   ServerReturnPayload
 } from "@flocksync/shared-types";
 import { db } from "../db/index.js";
-import { characters, deletedCharacters, guildIdentity } from "../db/schema.js";
+import { characters, deletedCharacters, guildIdentity, raidTeams } from "../db/schema.js";
 import { listKillObservations, upsertKillObservations } from "./killObservations.service.js";
 import { and, eq } from "drizzle-orm";
 import { upsertAttendance, upsertLoot } from "./ledgerSync.service.js";
 import { buildGuildSnapshot } from "./snapshot.service.js";
 import { readDatabaseAdminState } from "./databaseAdminState.js";
 import { listSharedKills, upsertSharedKills } from "./killList.service.js";
+import { toTeam } from "./raids.service.js";
+import { linkedLoot } from "./raidLootLinks.service.js";
+import { publishIfLocked } from "./lootLocks.service.js";
+import { availableLootSync } from "./lootSync.service.js";
+import { listLootAwards, uploadLootAwards } from "./lootAwards.service.js";
+import { availableRaidOccurrenceSync } from "./raidOccurrenceSync.js";
+import { RaidGuildConflict } from "./raidGuild.service.js";
+import { syncRaidHistoryRuns } from "./raidHistorySync.service.js";
+import type { RaidHistorySyncResponse } from "@flocksync/shared-types";
 
 const attunementsEpoch = (character: Character): number =>
   Math.max(0, ...(character.attunements ?? []).map((chain) => chain.updatedAt));
@@ -76,11 +86,22 @@ const freshCharacterAfterReset = (character: Character, resetAt: number): Charac
 
 export const processOfficerSync = async (
   payload: OfficerSyncPayload,
-  officerUserId: string
+  actor: AuthUser,
+  includeLootSnapshots: boolean,
+  includeLootAwards: boolean,
+  includeRaidOccurrences: boolean,
+  includeRaidHistory: boolean
 ): Promise<ServerReturnPayload> => {
   const now = Math.floor(Date.now() / 1000);
   const { databaseResetAt } = await readDatabaseAdminState();
+  let raidHistorySync: RaidHistorySyncResponse | undefined;
   db.transaction((transaction) => {
+    const knownGuild = transaction.select().from(guildIdentity).get();
+    if (knownGuild && payload.collectorGuild && knownGuild.name !== payload.collectorGuild.name) {
+      throw new RaidGuildConflict("Collector guild does not match the server guild; no data was synced.");
+    }
+    uploadLootAwards(transaction, payload.lootAwards ?? [], payload.collectorGuild?.name, actor, databaseResetAt, now);
+    const identityChanges = new Set<string>();
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
       const currentGuild = transaction.select().from(guildIdentity).get();
       if (!currentGuild || payload.exportedAt > currentGuild.updatedAt) {
@@ -111,7 +132,8 @@ export const processOfficerSync = async (
         .get();
 
       if (!existing) {
-        transaction.insert(characters).values(toCharacterValues(character, officerUserId, now)).run();
+        transaction.insert(characters).values(toCharacterValues(character, actor.id, now)).run();
+        identityChanges.add(character.guid);
         continue;
       }
 
@@ -147,6 +169,7 @@ export const processOfficerSync = async (
         updates.attunementsUpdatedAt = attunementsEpoch(character);
       }
       if (character.lastSeenAt >= existing.lastSeenAt) {
+        if (character.name !== existing.name || character.realm !== existing.realm) identityChanges.add(character.guid);
         updates.level = character.level;
         updates.name = character.name;
         updates.realm = character.realm;
@@ -172,6 +195,17 @@ export const processOfficerSync = async (
       }
     }
 
+    if (identityChanges.size) {
+      for (const row of transaction.select().from(raidTeams).all()) {
+        const team = toTeam(row);
+        if (!team.assignments.some((slot) => identityChanges.has(slot.characterGuid))
+          && !team.benchGuids.some((guid) => identityChanges.has(guid))) continue;
+        for (const link of linkedLoot(transaction, team.id)) {
+          publishIfLocked(transaction, link.sessionId, actor, "Roster sync refreshed character identity.");
+        }
+      }
+    }
+
     if (payload.collectorGuild && payload.exportedAt > databaseResetAt) {
       upsertSharedKills(transaction, payload.sharedKillList ?? [], payload.collectorGuild, databaseResetAt, now);
       upsertKillObservations(transaction, payload.sharedKillObservations ?? [], payload.collectorGuild, databaseResetAt, now);
@@ -180,6 +214,10 @@ export const processOfficerSync = async (
       .filter((record) => databaseResetAt === 0 || record.timestamp > databaseResetAt));
     upsertAttendance(transaction, (payload.attendanceHistory ?? [])
       .filter((record) => databaseResetAt === 0 || record.timestamp > databaseResetAt));
+    if (includeRaidHistory && payload.raidHistory) {
+      raidHistorySync = syncRaidHistoryRuns(transaction, payload.raidHistory.runs,
+        payload.collectorGuild?.name, actor, databaseResetAt, now);
+    }
   });
 
   // Auto-staled characters are excluded: the addon revives them itself on login.
@@ -190,12 +228,30 @@ export const processOfficerSync = async (
 
   const guild = db.select().from(guildIdentity).get();
   const sameGuild = guild && payload.collectorGuild && guild.name === payload.collectorGuild.name;
+  const lootSync = includeLootSnapshots || includeLootAwards
+    ? sameGuild && payload.collectorGuild ? availableLootSync(payload.collectorGuild.name) : {
+      status: "UNAVAILABLE" as const,
+      reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const
+    } : undefined;
   return {
     isAuthorizedOfficer: true,
     culledCharacterGuids: inactiveCharacters.map((character) => character.guid),
     serverTimestamp: now,
     databaseResetAt,
     ...(sameGuild ? { sharedKillList: listSharedKills(true), sharedKillObservations: listKillObservations() } : {}),
+    ...(includeLootSnapshots && lootSync ? { lootSync } : {}),
+    ...(includeLootAwards && lootSync ? {
+      lootAwardSync: lootSync.status === "AVAILABLE" && payload.collectorGuild
+        ? { status: "AVAILABLE" as const, awards: listLootAwards(payload.collectorGuild.name) }
+        : { status: "UNAVAILABLE" as const, reason: lootSync.status === "UNAVAILABLE"
+          ? lootSync.reason : "GUILD_IDENTITY_REQUIRED" as const }
+    } : {}),
+    ...(includeRaidOccurrences ? { raidOccurrenceSync: sameGuild
+      ? availableRaidOccurrenceSync(now, guild.name)
+      : { status: "UNAVAILABLE" as const,
+        reason: !guild || !payload.collectorGuild ? "GUILD_IDENTITY_REQUIRED" as const : "GUILD_MISMATCH" as const }
+    } : {}),
+    ...(includeRaidHistory && raidHistorySync ? { raidHistorySync } : {}),
     ...buildGuildSnapshot()
   };
 };

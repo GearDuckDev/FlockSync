@@ -6,6 +6,7 @@ import { humanKey } from '../lib/humans';
 import { classInfo } from '../lib/wow';
 import { OffSpec, RoleBadge, StatusBadge } from './Badges';
 import { AvailabilityBadge, LockoutBadges } from './TrackingBadges';
+import { Timestamp } from './Timestamp';
 
 interface Props {
   groups: RosterGroup[];
@@ -64,7 +65,7 @@ const CharacterCard = ({
         <button type="button" onClick={() => onSelect(c)} className="text-indigo-300 underline">
           {c.gear.items.length} gear items
         </button>
-        <span className="text-slate-500">Seen {new Date(c.lastSeenAt * 1000).toLocaleDateString()}</span>
+        <span className="text-slate-500">Seen <Timestamp epoch={c.lastSeenAt} dateOnly /></span>
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-2">

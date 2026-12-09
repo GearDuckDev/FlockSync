@@ -47,6 +47,45 @@ test('missing or malformed gear items fail validation instead of clearing saved 
   }
 });
 
+test('completed local raid runs are validated and included in officer sync uploads', () => {
+  const source = savedVariables('items = {}').replace(
+    'officerCharacter = "Tester (Realm)",',
+    `officerCharacter = "Tester (Realm)",
+    collectorGuild = { name = "Guild", realm = "Realm" },
+    raidHistoryCapture = { version = 2, sequence = 1, completed = {
+      { id = "controller:100:1", kind = "MANUAL", guildName = "Guild",
+        controllerGuid = "Player-Test", instanceName = "Example",
+        startedAt = 100, endedAt = 200, resetAt = 0, status = "COMPLETED",
+        rosterGuids = { "Player-Test" }, loot = {} },
+    } },`
+  );
+  const result = parseFlockSyncLua(source);
+  assert.equal(result.ok, true);
+  if (!result.ok) assert.fail(result.error);
+  assert.deepEqual(result.payload.raidHistory, { runs: [{
+    clientId: 'controller:100:1', kind: 'MANUAL', controllerGuid: 'Player-Test',
+    instanceName: 'Example', startedAt: 100, endedAt: 200,
+    rosterGuids: ['Player-Test'], loot: [],
+  }] });
+});
+
+test('pending raid runs from another guild or malformed local queues are retained and rejected', () => {
+  const source = savedVariables('items = {}').replace(
+    'officerCharacter = "Tester (Realm)",',
+    `officerCharacter = "Tester (Realm)", collectorGuild = { name = "Other", realm = "Realm" },
+    raidHistoryCapture = { version = 2, sequence = 1, completed = {
+      { id = "controller:100:1", kind = "MANUAL", guildName = "Guild",
+        controllerGuid = "Player-Test", instanceName = "Example",
+        startedAt = 100, endedAt = 200, resetAt = 0, status = "COMPLETED",
+        rosterGuids = { "Player-Test" }, loot = {} },
+    } },`
+  );
+  const result = parseFlockSyncLua(source);
+  assert.equal(result.ok, false);
+  if (result.ok) assert.fail('A different guild must never receive this queued run');
+  assert.match(result.error, /another or unknown guild/u);
+});
+
 test('kill-list private data and local shared drafts never enter desktop uploads', () => {
   const source = savedVariables('items = {}').replace('FlockSyncDB = {', `FlockSyncDB = {
     killListCharacters = {

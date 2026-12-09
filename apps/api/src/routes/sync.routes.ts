@@ -4,16 +4,19 @@ import {
   GuildStateSchema,
   RosterQuerySchema,
   RosterStatusUpdateSchema,
+  RosterPurgeSchema,
   ServerReturnPayloadSchema
 } from "@flocksync/shared-types";
 import { listRoster, setCharacterActive } from "../services/roster.service.js";
 import { processOfficerSync } from "../services/sync.service.js";
-import { purgeCharacter } from "../services/purge.service.js";
+import { getPurgeLootLinks, purgeCharacter } from "../services/purge.service.js";
 import { releaseCatalog } from "../services/releases.service.js";
 import { db } from "../db/index.js";
 import { guildIdentity } from "../db/schema.js";
 import { KillSyncConflict } from "../services/killList.service.js";
 import { normalizeSyncRealms } from "../services/realmIdentity.js";
+import { LootAwardConflict, LootAwardResetConflict } from "../services/lootAwards.service.js";
+import { RaidGuildConflict } from "../services/raidGuild.service.js";
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -32,6 +35,15 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "Invalid officer sync payload" });
     }
     const data = normalizeSyncRealms(parsed.data);
+    const includeLootAwards = request.headers["x-flocksync-loot-awards"] === "1";
+    const includeRaidOccurrences = request.headers["x-flocksync-raid-occurrences"] === "1";
+    const includeRaidHistory = request.headers["x-flocksync-raid-history"] === "1";
+    if (data.lootAwards?.length && !includeLootAwards) {
+      return reply.code(400).send({ error: "Award sync capability is required when uploading awards." });
+    }
+    if (data.raidHistory?.runs.length && !includeRaidHistory) {
+      return reply.code(400).send({ error: "Raid history sync capability is required when uploading runs." });
+    }
     const now = Math.floor(Date.now() / 1000);
     // Guild data is matched by guild name; entries may come from any server of a connected realm.
     if (data.sharedKillList?.length && (!data.collectorGuild
@@ -45,10 +57,17 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
 
     let result: Awaited<ReturnType<typeof processOfficerSync>>;
     try {
-      result = await processOfficerSync(data, request.user.id);
+      result = await processOfficerSync(data, request.user,
+        request.headers["x-flocksync-loot-snapshots"] === "1", includeLootAwards,
+        includeRaidOccurrences, includeRaidHistory);
     } catch (error) {
-      if (!(error instanceof KillSyncConflict)) throw error;
-      request.log.warn({ by: request.user.id, error: error.message }, "Kill-list upload conflict");
+      if (!(error instanceof KillSyncConflict) && !(error instanceof LootAwardConflict)
+        && !(error instanceof RaidGuildConflict)) throw error;
+      request.log.warn({ by: request.user.id, error: error.message }, "Sync upload conflict");
+      if (error instanceof LootAwardResetConflict) {
+        return reply.code(409).send({ error: error.message, code: "LOOT_AWARDS_RESET",
+          databaseResetAt: error.databaseResetAt });
+      }
       return reply.code(409).send({ error: error.message });
     }
     const addonReleases = releaseCatalog.cachedAddonReleases((error) => {
@@ -75,12 +94,20 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     return listRoster(query.data.includeInactive === "true");
   });
 
+  app.get<{ Params: { guid: string } }>("/roster/:guid/loot-links", {
+    preHandler: [app.authenticate, app.requireOfficer]
+  }, async (request, reply) => {
+    const links = getPurgeLootLinks(request.params.guid);
+    return links ?? reply.code(404).send({ error: "Character not found" });
+  });
+
   app.delete<{ Params: { guid: string } }>("/roster/:guid", {
     preHandler: [app.authenticate, app.requireOfficer]
   }, async (request, reply) => {
-    if (!purgeCharacter(request.params.guid)) {
-      return reply.code(404).send({ error: "Character not found" });
-    }
+    const body = RosterPurgeSchema.optional().safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "Invalid character removal request" });
+    const result = purgeCharacter(request.params.guid, body.data?.lootOverrideReason, body.data?.expectedLootLinks, request.user);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
     return reply.code(204).send();
   });
 

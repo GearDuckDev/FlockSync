@@ -37,6 +37,30 @@ const raidTeamFields = {
 
 export const RaidTeamInputSchema = z.object(raidTeamFields).strict();
 export type RaidTeamInput = z.infer<typeof RaidTeamInputSchema>;
+export const RaidLootLinkSchema = z.object({
+  sessionId: z.string().uuid(),
+  name: z.string(),
+  linkRevision: z.number().int().positive(),
+  lockRevision: z.number().int().nonnegative()
+}).strict();
+export type RaidLootLink = z.infer<typeof RaidLootLinkSchema>;
+export const RaidTeamUpdateSchema = RaidTeamInputSchema.extend({
+  lootOverrideReason: z.string().trim().min(3).max(500).optional(),
+  expectedLootLinks: z.array(RaidLootLinkSchema).optional()
+});
+export const RaidDeleteDecisionSchema = z.object({
+  links: z.array(RaidLootLinkSchema),
+  action: z.enum(["MOVE", "ARCHIVE"]),
+  destinationId: z.string().min(1).optional(),
+  reason: z.string().trim().min(3).max(500)
+}).strict().refine((value) => value.action !== "MOVE" || Boolean(value.destinationId), {
+  message: "Choose a destination raid plan."
+});
+export type RaidDeleteDecision = z.infer<typeof RaidDeleteDecisionSchema>;
+export const RosterPurgeSchema = z.object({
+  lootOverrideReason: z.string().trim().min(3).max(500).optional(),
+  expectedLootLinks: z.array(RaidLootLinkSchema).optional()
+}).strict();
 
 export const RaidTeamSchema = z.object({
   id: z.string().min(1),

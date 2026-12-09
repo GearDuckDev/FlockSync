@@ -7,7 +7,10 @@ import { db, databasePath, sqliteConnection } from "../db/index.js";
 import {
   attendance, characters, deletedCharacters, lootHistory, officerTasks,
   playerAliases, raidTeams, themeDefaults, userThemes, guildIdentity,
-  characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations
+  lootSessions, lootSessionAudit, hardReserves, hardReserveAudit, lootRaidPlans, softReserves, softReserveAudit,
+  lootLockStates, lootLockHistory, lootAwards,
+  characterOwnerships, characterOwnershipAudit, sharedKillTargets, groupOwnerships, killObservations,
+  raidHistory, raidHistoryAudit, legacyLedgerTombstones, raidGuildBindings, raidOccurrenceIssued
 } from "../db/schema.js";
 import { migrateDatabase } from "../db/migrate.js";
 import { env } from "../config/env.js";
@@ -79,9 +82,11 @@ const replaceDatabaseContents = async (sourcePath: string): Promise<void> => {
           throw new Error(`Selected backup schema differs at table ${name}`);
         }
       }
-      // Accounts must exist before restoring character/theme foreign keys.
+      // Restore parents before their dependent character/theme and loot audit rows.
       const restoreOrder = [...names].sort((a, b) =>
-        Number(b === "users") - Number(a === "users") || a.localeCompare(b));
+        Number(b === "users") - Number(a === "users")
+        || Number(b === "loot_sessions") - Number(a === "loot_sessions")
+        || a.localeCompare(b));
       sqliteConnection.transaction(() => {
         sqliteConnection.pragma("defer_foreign_keys = ON");
         for (const name of [...restoreOrder].reverse()) sqliteConnection.exec(`DELETE FROM main."${name}"`);
@@ -151,6 +156,19 @@ export const wipeDatabase = () => runExclusive(async () => {
   await writeDatabaseAdminState({ ...state, databaseResetAt });
   try {
     db.transaction((transaction) => {
+      transaction.delete(raidHistoryAudit).run();
+      transaction.delete(raidHistory).run();
+      transaction.delete(legacyLedgerTombstones).run();
+      transaction.delete(lootSessionAudit).run();
+      transaction.delete(hardReserveAudit).run();
+      transaction.delete(hardReserves).run();
+      transaction.delete(softReserveAudit).run();
+      transaction.delete(lootAwards).run();
+      transaction.delete(lootLockHistory).run();
+      transaction.delete(lootLockStates).run();
+      transaction.delete(softReserves).run();
+      transaction.delete(lootRaidPlans).run();
+      transaction.delete(lootSessions).run();
       transaction.delete(characterOwnerships).run();
       transaction.delete(killObservations).run();
       transaction.delete(groupOwnerships).run();
@@ -159,6 +177,8 @@ export const wipeDatabase = () => runExclusive(async () => {
       transaction.delete(attendance).run();
       transaction.delete(lootHistory).run();
       transaction.delete(officerTasks).run();
+      transaction.delete(raidGuildBindings).run();
+      transaction.delete(raidOccurrenceIssued).run();
       transaction.delete(raidTeams).run();
       transaction.delete(playerAliases).run();
       transaction.delete(deletedCharacters).run();

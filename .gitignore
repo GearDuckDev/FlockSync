@@ -33,6 +33,10 @@ FlockSync_Remote_Server_Deploy.zip
 .remote_server_staging/
 .curseforge-release/
 
+# Planning documents
+/SECURITY-HEALTH-PLAN.md
+/docs/MONITORING-NOTIFICATIONS-PLAN.md
+
 # Local kill-list planning tracker
 /docs/KILL-LIST-TRACKER.local.md
 

@@ -1,6 +1,10 @@
+import { useMemo } from 'react';
 import type { DayOfWeek, RaidTeamInput, TeamType } from '@flocksync/shared-types';
-import { ACTIVITIES, MAX_PARTIES, TIMEZONES, defaultTargets, defaultsFor, sizesFor } from '../../lib/activities';
+import { ACTIVITIES, MAX_PARTIES, defaultTargets, defaultsFor, sizesFor } from '../../lib/activities';
 import { DAYS } from '../../lib/schedule';
+import { useTimezone } from '../../TimezoneContext';
+import { formatTimestamp, localDateTimeInput, parseLocalDateTime } from '../../lib/timezone';
+import { TimezoneSelect } from '../TimezoneSelect';
 
 interface Props {
   team: RaidTeamInput;
@@ -21,6 +25,7 @@ const withCurrent = (options: string[], current: string): string[] =>
   options.includes(current) ? options : [current, ...options];
 
 export const TeamSettings = ({ team, disabled, onChange }: Props): React.JSX.Element => {
+  const { timezone } = useTimezone();
   const num = (key: 'targetTanks' | 'targetHealers' | 'targetDps', value: string): void =>
     onChange({ ...team, [key]: Math.max(0, Math.min(200, Number(value) || 0)) });
 
@@ -38,6 +43,24 @@ export const TeamSettings = ({ team, disabled, onChange }: Props): React.JSX.Ele
 
   const changeSize = (raidSize: number): void =>
     onChange({ ...team, raidSize, ...defaultTargets(team.teamType, raidSize) });
+
+  const nextOccurrence = useMemo(() => {
+    try {
+      const now = Date.now();
+      const today = localDateTimeInput(now / 1000, team.timezone).slice(0, 10);
+      const date = new Date(`${today}T00:00:00Z`);
+      const weekday = (DAYS.indexOf(team.scheduledDay) + 1) % 7;
+      date.setUTCDate(date.getUTCDate() + (weekday - date.getUTCDay() + 7) % 7);
+      let start = parseLocalDateTime(`${date.toISOString().slice(0, 10)}T${team.startTime}`, team.timezone);
+      if (start * 1000 < now) {
+        date.setUTCDate(date.getUTCDate() + 7);
+        start = parseLocalDateTime(`${date.toISOString().slice(0, 10)}T${team.startTime}`, team.timezone);
+      }
+      return `Next start in your time zone: ${formatTimestamp(start, timezone)} (${timezone}).`;
+    } catch (issue) {
+      return `Next start cannot be displayed: ${issue instanceof Error ? issue.message : 'check the schedule time zone.'}`;
+    }
+  }, [team.timezone, team.scheduledDay, team.startTime, timezone]);
 
   return (
     <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-800 p-3 sm:grid-cols-4">
@@ -84,11 +107,11 @@ export const TeamSettings = ({ team, disabled, onChange }: Props): React.JSX.Ele
       <Labeled label="End">
         <input type="time" className={field} disabled={disabled} value={team.endTime} onChange={(e) => onChange({ ...team, endTime: e.target.value })} />
       </Labeled>
-      <Labeled label="Timezone">
-        <select className={field} disabled={disabled} value={team.timezone} onChange={(e) => onChange({ ...team, timezone: e.target.value })}>
-          {withCurrent(TIMEZONES, team.timezone).map((z) => <option key={z}>{z}</option>)}
-        </select>
+      <Labeled label="Schedule time zone (IANA)">
+        <TimezoneSelect className={field} disabled={disabled} value={team.timezone}
+          onChange={(timezone) => onChange({ ...team, timezone })} />
       </Labeled>
+      <p className="col-span-2 text-xs text-slate-400 sm:col-span-4">Day and time fields use the schedule time zone. {nextOccurrence}</p>
       <div className="col-span-2 grid grid-cols-3 gap-1 sm:col-span-4">
         <Labeled label="Target tanks"><input type="number" className={field} disabled={disabled} value={team.targetTanks} onChange={(e) => num('targetTanks', e.target.value)} /></Labeled>
         <Labeled label="Target healers"><input type="number" className={field} disabled={disabled} value={team.targetHealers} onChange={(e) => num('targetHealers', e.target.value)} /></Labeled>

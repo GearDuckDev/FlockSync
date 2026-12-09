@@ -5,6 +5,10 @@ import { AddonReleaseCatalogSchema } from "./releases.js";
 import { GuildIdentitySchema } from "./guild.js";
 import { SharedKillListSchema } from "./killList.js";
 import { KillObservationsSchema } from "./killObservations.js";
+import { LootSyncSchema } from "./lootSnapshots.js";
+import { LootAwardSchema, LootAwardSyncSchema } from "./lootAwards.js";
+import { RaidOccurrenceSyncSchema } from "./raidOccurrence.js";
+import { RaidHistorySyncResponseSchema, RaidHistorySyncUploadSchema } from "./raidHistory.js";
 
 const CollectorGuildSchema = GuildIdentitySchema;
 const LegacyCharacterLinkSchema = z.object({
@@ -24,7 +28,9 @@ export const OfficerSyncPayloadSchema = z.object({
   sharedKillList: SharedKillListSchema.optional(),
   sharedKillObservations: KillObservationsSchema.optional(),
   lootHistory: z.array(LootRecordSchema).optional(),
-  attendanceHistory: z.array(AttendanceRecordSchema).optional()
+  attendanceHistory: z.array(AttendanceRecordSchema).optional(),
+  lootAwards: z.array(LootAwardSchema).max(1000).optional(),
+  raidHistory: RaidHistorySyncUploadSchema.optional()
 }).strict();
 
 export type OfficerSyncPayload = z.infer<typeof OfficerSyncPayloadSchema>;
@@ -83,7 +89,11 @@ export const ServerReturnPayloadSchema = z.object({
   sharedKillObservations: KillObservationsSchema.optional(),
   characterLinks: z.array(LegacyCharacterLinkSchema).optional(),
   addonReleases: AddonReleaseCatalogSchema.optional(),
-  helperReleases: AddonReleaseCatalogSchema.optional()
+  helperReleases: AddonReleaseCatalogSchema.optional(),
+  lootSync: LootSyncSchema.optional(),
+  lootAwardSync: LootAwardSyncSchema.optional(),
+  raidOccurrenceSync: RaidOccurrenceSyncSchema.optional(),
+  raidHistorySync: RaidHistorySyncResponseSchema.optional()
 }).strict();
 
 export type ServerReturnPayload = z.infer<typeof ServerReturnPayloadSchema>;

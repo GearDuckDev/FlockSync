@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
-import type { RaidTeamInput, Role } from '@flocksync/shared-types';
-import { createRaid, deleteRaid, updateRaid } from './lib/api';
+import { TimezoneSchema, type RaidDeleteDecision, type RaidLootLink, type RaidTeamInput, type Role } from '@flocksync/shared-types';
+import { ApiError, createRaid, deleteRaid, fetchRaidLootLinks, updateRaid } from './lib/api';
 import { humanKeyByGuid, buildHumans } from './lib/humans';
 import { emptyTeam, fitToSize, placeInSlot, placeOnBench, removeFromTeam } from './lib/teamBuilder';
 import { classInfo } from './lib/wow';
 import { useAuth } from './AuthContext';
+import { useTimezone } from './TimezoneContext';
 import type { DashboardData } from './hooks/useDashboardData';
 import { RoleBadge } from './components/Badges';
 import { TeamSettings } from './components/team/TeamSettings';
 import { PlayerPool } from './components/team/PlayerPool';
 import { RaidGrid } from './components/team/RaidGrid';
 import { CompositionPanel } from './components/team/CompositionPanel';
+import { DeleteRaidLootDialog } from './components/team/DeleteRaidLootDialog';
 
 const toInput = (t: RaidTeamInput): RaidTeamInput => ({
   name: t.name, teamType: t.teamType, instanceName: t.instanceName, raidSize: t.raidSize, scheduledDay: t.scheduledDay,
@@ -21,14 +23,16 @@ const toInput = (t: RaidTeamInput): RaidTeamInput => ({
 
 export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canManage: boolean }): React.JSX.Element => {
   const { token } = useAuth();
+  const { timezone } = useTimezone();
   const { roster, raids, setRaids, handleError } = data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editableDraft, setDraft] = useState<RaidTeamInput>(emptyTeam);
+  const [editableDraft, setDraft] = useState<RaidTeamInput>(() => ({ ...emptyTeam(), timezone }));
   const selectedTeam = raids.find((team) => team.id === selectedId);
   const draft = canManage ? editableDraft : selectedTeam ?? emptyTeam();
   const [armed, setArmed] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleteLinks, setDeleteLinks] = useState<RaidLootLink[] | null>(null);
 
   const byGuid = useMemo(() => new Map(roster.map((c) => [c.guid, c])), [roster]);
   const keyOf = useMemo(() => {
@@ -46,16 +50,27 @@ export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canM
   const load = (id: string | null): void => {
     const team = raids.find((r) => r.id === id);
     setSelectedId(team ? team.id : null);
-    setDraft(team ? toInput(team) : emptyTeam());
+    setDraft(team ? toInput(team) : { ...emptyTeam(), timezone });
     setArmed(null);
     setNotice(null);
+    setDeleteLinks(null);
   };
 
   const save = async (): Promise<void> => {
     if (!token) return;
     setBusy(true);
     try {
-      const saved = selectedId ? await updateRaid(token, selectedId, draft) : await createRaid(token, draft);
+      if (!TimezoneSchema.safeParse(draft.timezone).success) throw new Error('Choose a valid schedule time zone, such as America/New_York.');
+      let saved;
+      try { saved = selectedId ? await updateRaid(token, selectedId, draft) : await createRaid(token, draft); }
+      catch (err) {
+        if (!selectedId || !(err instanceof ApiError) || err.status !== 409 || !err.message.startsWith('A reason is required')) throw err;
+        const links = await fetchRaidLootLinks(token, selectedId);
+        const reason = window.prompt(`This plan has ${links.length} linked loot raid(s). Enter a reason for the change:`);
+        if (reason === null) return;
+        if (reason.trim().length < 3) throw new Error('Enter a reason of at least 3 characters.');
+        saved = await updateRaid(token, selectedId, draft, reason.trim(), links);
+      }
       setRaids((prev) => (selectedId ? prev.map((r) => (r.id === saved.id ? saved : r)) : [...prev, saved]));
       setSelectedId(saved.id);
       setNotice('Lineup saved.');
@@ -70,14 +85,28 @@ export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canM
     if (!token || !selectedId || !window.confirm(`Delete "${draft.name}"?`)) return;
     setBusy(true);
     try {
-      await deleteRaid(token, selectedId);
-      setRaids((prev) => prev.filter((r) => r.id !== selectedId));
-      load(null);
+      const links = await fetchRaidLootLinks(token, selectedId);
+      if (links.length) setDeleteLinks(links);
+      else {
+        await deleteRaid(token, selectedId, { links, action: 'ARCHIVE', reason: 'Delete raid plan' });
+        setRaids((prev) => prev.filter((r) => r.id !== selectedId));
+        load(null);
+      }
     } catch (err) {
       handleError(err);
     } finally {
       setBusy(false);
     }
+  };
+  const confirmDelete = async (decision: RaidDeleteDecision): Promise<void> => {
+    if (!token || !selectedId) return;
+    setBusy(true);
+    try {
+      await deleteRaid(token, selectedId, decision);
+      setRaids((prev) => prev.filter((r) => r.id !== selectedId));
+      setDeleteLinks(null); load(null);
+    } catch (err) { setDeleteLinks(null); handleError(err); }
+    finally { setBusy(false); }
   };
 
   const setRole = (guid: string, role: Role): void =>
@@ -119,6 +148,8 @@ export const TeamBuilderPage = ({ data, canManage }: { data: DashboardData; canM
         )}
       </div>
       {notice && <div className="rounded-md bg-slate-900 px-3 py-2 text-sm text-slate-300">{notice}</div>}
+      {deleteLinks && <DeleteRaidLootDialog links={deleteLinks} destinations={raids.filter((team) => team.id !== selectedId && team.teamType === 'RAID')}
+        busy={busy} onCancel={() => setDeleteLinks(null)} onConfirm={(decision) => void confirmDelete(decision)} />}
 
       <TeamSettings team={draft} disabled={!canManage} onChange={(t) => setDraft(fitToSize(t))} />
 

@@ -29,7 +29,9 @@
     "UIParent",
     "Menu",
     "SOUNDKIT",
-    "RegisterStateDriver"
+    "RegisterStateDriver",
+    "CANCEL",
+    "RANDOM_ROLL_RESULT"
   ],
   "Lua.workspace.library": [
     "apps/addon/FlockSync",

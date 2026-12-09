@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: FlockSync
 ## Author: GearDuckDev
-## Version: 1.4.0
+## Version: 1.5.0
 ## SavedVariables: FlockSyncDB
 
 Config.lua
@@ -16,6 +16,17 @@ UpdateNotices.lua
 Cleanup.lua
 Serializer.lua
 Snapshot.lua
+LootSnapshotValidation.lua
+LootSnapshots.lua
+LootRollRules.lua
+LootAwardStore.lua
+LootAwardReview.lua
+LootRollAdapter.lua
+RaidHistoryStore.lua
+RaidHistoryCapture.lua
+RaidHistoryScheduled.lua
+RaidHistoryLootCapture.lua
+LootContestController.lua
 Availability.lua
 Lockouts.lua
 Professions.lua
@@ -39,7 +50,11 @@ UIAvailability.lua
 UIItemSearch.lua
 UIProfessions.lua
 MemberGroups.lua
+UIRaidHistory.lua
+UIRaidDetails.lua
 UIRaids.lua
+UILootContest.lua
+UILootSnapshots.lua
 UICrafters.lua
 UILfg.lua
 UIRole.lua

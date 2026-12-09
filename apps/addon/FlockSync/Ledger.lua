@@ -164,7 +164,7 @@ local function onLoot(message, _, _, _, _, _, _, _, _, _, _, guid)
     end
     local now = GetServerTime()
     local boss = (now - lastBoss.at) <= 600 and lastBoss.name or nil
-    record("LOOT", {
+    local entry = {
         id = string.format("L%s-%d-%d", name, itemId, math.floor(now / 60)),
         itemId = itemId,
         itemLink = link,
@@ -173,7 +173,11 @@ local function onLoot(message, _, _, _, _, _, _, _, _, _, _, guid)
         instanceName = GetInstanceInfo() or "Unknown",
         bossName = boss,
         timestamp = now,
-    })
+    }
+    record("LOOT", entry)
+    if ns.RecordRaidHistoryGameLoot then
+        ns.RecordRaidHistoryGameLoot(entry)
+    end
 end
 
 local frame = CreateFrame("Frame")

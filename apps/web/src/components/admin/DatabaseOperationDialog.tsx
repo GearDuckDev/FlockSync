@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Backup, BackupCatalog, DatabaseAdminResult } from '@flocksync/shared-types';
 import { useAuth } from '../../AuthContext';
+import { useTimezone } from '../../TimezoneContext';
+import { formatTimestamp } from '../../lib/timezone';
 import {
   createDatabaseBackup, downloadDatabaseBackup, restoreDatabaseBackup,
   uploadDatabaseBackup, wipeDatabase
@@ -20,6 +22,7 @@ const humanSize = (bytes: number): string =>
 
 export const DatabaseOperationDialog = ({ operation, catalog, onClose, onComplete }: Props): React.JSX.Element => {
   const { token } = useAuth();
+  const { timezone } = useTimezone();
   const [backupName, setBackupName] = useState(catalog.backups[0]?.filename ?? '');
   const [upload, setUpload] = useState<File | null>(null);
   const [alsoDownload, setAlsoDownload] = useState(false);
@@ -97,12 +100,12 @@ export const DatabaseOperationDialog = ({ operation, catalog, onClose, onComplet
         )}
         {operation === 'restore' && <>
           <label className="block space-y-1 text-sm">
-            <span>Server backup in {destination} (newest first; dates in your local time)</span>
+            <span>Server backup in {destination} (newest first; dates in {timezone})</span>
             <select value={backupName} onChange={(event) => setBackupName(event.target.value)} disabled={busy || Boolean(upload)}
               className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-2 disabled:opacity-50">
               {catalog.backups.map((backup: Backup) => (
                 <option key={backup.filename} value={backup.filename}>
-                  {new Date(backup.createdAt * 1000).toLocaleString()} · {backup.filename} · {humanSize(backup.size)}
+                  {formatTimestamp(backup.createdAt, timezone)} · {backup.filename} · {humanSize(backup.size)}
                 </option>
               ))}
             </select>

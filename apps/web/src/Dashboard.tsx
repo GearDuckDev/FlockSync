@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Character } from '@flocksync/shared-types';
 import { formatRealm } from '@flocksync/shared-types';
 import { LogOut, RefreshCw } from 'lucide-react';
@@ -11,6 +11,8 @@ import { CrafterDirectoryPage } from './CrafterDirectoryPage';
 import { GearGoalsPage } from './GearGoalsPage';
 import { AttunementsPage } from './AttunementsPage';
 import { LootAttendancePage } from './LootAttendancePage';
+import { LootSessionsPage } from './LootSessionsPage';
+import { SoftReservesPage } from './SoftReservesPage';
 import { OfficerTasksPage } from './OfficerTasksPage';
 import { AdminUsersPage } from './AdminUsersPage';
 import { KillListPage } from './KillListPage';
@@ -25,6 +27,7 @@ export const Dashboard = (): React.JSX.Element => {
   const { user, logout } = useAuth();
   const data = useDashboardData();
   const [tab, setTab] = useState<Tab>('roster');
+  const [lootDirty, setLootDirty] = useState(false);
   const [editingUsername, setEditingUsername] = useState(false);
   const canManage = user?.role === 'OFFICER' || user?.role === 'ADMIN';
   const isAdmin = user?.role === 'ADMIN';
@@ -33,6 +36,18 @@ export const Dashboard = (): React.JSX.Element => {
   const activeTab = canSee(TABS.find((t) => t.id === tab)?.access) ? tab : 'roster';
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const startTask = (c: Character, title: string): void => setDraft({ title, relatedCharacterGuid: c.guid });
+  const leaveLoot = (): boolean => !lootDirty || window.confirm('Discard unsaved loot changes?');
+  const selectTab = (next: Tab): void => {
+    if (tab === next || !leaveLoot()) return;
+    setLootDirty(false);
+    setTab(next);
+  };
+  useEffect(() => {
+    if (!lootDirty) return;
+    const beforeUnload = (event: BeforeUnloadEvent): void => { event.preventDefault(); };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [lootDirty]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-3 fold:p-4 lg:space-y-5 lg:p-5">
@@ -58,13 +73,13 @@ export const Dashboard = (): React.JSX.Element => {
           <button onClick={() => void data.reload()} className="flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 hover:bg-slate-800 lg:px-2 lg:py-1">
             <RefreshCw size={14} className={data.loading ? 'animate-spin' : ''} /> Refresh
           </button>
-          <button onClick={logout} className="flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 hover:bg-slate-800 lg:px-2 lg:py-1">
+          <button onClick={() => { if (leaveLoot()) logout(); }} className="flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 hover:bg-slate-800 lg:px-2 lg:py-1">
             <LogOut size={14} /> Log out
           </button>
         </div>
       </header>
       <ServerUpdateBanner />
-      <DashboardNav tabs={visibleTabs} activeTab={activeTab} onSelect={setTab} />
+      <DashboardNav tabs={visibleTabs} activeTab={activeTab} onSelect={selectTab} />
       {data.error && <div className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-300">{data.error}</div>}
       {activeTab === 'roster' && <RosterPage data={data} canManage={canManage} onCreateTask={startTask} />}
       {activeTab === 'teams' && <TeamBuilderPage data={data} canManage={canManage} />}
@@ -72,7 +87,9 @@ export const Dashboard = (): React.JSX.Element => {
       {activeTab === 'crafters' && <CrafterDirectoryPage data={data} />}
       {activeTab === 'goals' && <GearGoalsPage data={data} />}
       {activeTab === 'attunements' && <AttunementsPage data={data} canManage={canManage} onCreateTask={startTask} />}
-      {activeTab === 'ledger' && <LootAttendancePage data={data} />}
+      {activeTab === 'ledger' && <LootAttendancePage data={data} canManage={canManage} />}
+      {activeTab === 'lootDrafts' && canManage && <LootSessionsPage onDirty={setLootDirty} />}
+      {activeTab === 'softReserves' && <SoftReservesPage roster={data.roster} onDirty={setLootDirty} />}
       {activeTab === 'theme' && <ThemeSettingsPage />}
       {activeTab === 'tasks' && <OfficerTasksPage data={data} />}
       {activeTab === 'kills' && <KillListPage key={user?.id} />}

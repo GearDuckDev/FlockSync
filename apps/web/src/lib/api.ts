@@ -6,11 +6,14 @@ import {
   LoginResponseSchema,
   PlayerAliasSchema,
   RaidTeamSchema,
+  RaidLootLinkSchema,
   type AuthUser,
   type Character,
   type PlayerAlias,
   type RaidTeam,
   type RaidTeamInput,
+  type RaidLootLink,
+  type RaidDeleteDecision,
 } from '@flocksync/shared-types';
 import { z } from 'zod';
 
@@ -98,8 +101,13 @@ export const removeAlias = async (token: string, key: string): Promise<void> => 
   await request(`/api/aliases/${encodeURIComponent(key)}`, { method: 'DELETE' }, token);
 };
 
-export const purgeCharacter = async (token: string, guid: string): Promise<void> => {
-  await request(`/api/roster/${encodeURIComponent(guid)}`, { method: 'DELETE' }, token);
+export const fetchPurgeLootLinks = async (token: string, guid: string): Promise<RaidLootLink[]> =>
+  z.array(RaidLootLinkSchema).parse(await request(`/api/roster/${encodeURIComponent(guid)}/loot-links`, {}, token));
+
+export const purgeCharacter = async (token: string, guid: string, lootOverrideReason?: string, expectedLootLinks?: RaidLootLink[]): Promise<void> => {
+  await request(`/api/roster/${encodeURIComponent(guid)}`, {
+    method: 'DELETE', ...(lootOverrideReason ? { body: JSON.stringify({ lootOverrideReason, expectedLootLinks }) } : {})
+  }, token);
 };
 
 export const fetchRaids = async (token: string): Promise<RaidTeam[]> =>
@@ -108,9 +116,16 @@ export const fetchRaids = async (token: string): Promise<RaidTeam[]> =>
 export const createRaid = async (token: string, input: RaidTeamInput): Promise<RaidTeam> =>
   RaidTeamSchema.parse(await request('/api/raids', { method: 'POST', body: JSON.stringify(input) }, token));
 
-export const updateRaid = async (token: string, id: string, input: RaidTeamInput): Promise<RaidTeam> =>
-  RaidTeamSchema.parse(await request(`/api/raids/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }, token));
+export const updateRaid = async (
+  token: string, id: string, input: RaidTeamInput, lootOverrideReason?: string, expectedLootLinks?: RaidLootLink[]
+): Promise<RaidTeam> =>
+  RaidTeamSchema.parse(await request(`/api/raids/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify({ ...input, ...(lootOverrideReason ? { lootOverrideReason, expectedLootLinks } : {}) })
+  }, token));
 
-export const deleteRaid = async (token: string, id: string): Promise<void> => {
-  await request(`/api/raids/${encodeURIComponent(id)}`, { method: 'DELETE' }, token);
+export const fetchRaidLootLinks = async (token: string, id: string): Promise<RaidLootLink[]> =>
+  z.array(RaidLootLinkSchema).parse(await request(`/api/raids/${encodeURIComponent(id)}/loot-links`, {}, token));
+
+export const deleteRaid = async (token: string, id: string, decision: RaidDeleteDecision): Promise<void> => {
+  await request(`/api/raids/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify(decision) }, token);
 };
