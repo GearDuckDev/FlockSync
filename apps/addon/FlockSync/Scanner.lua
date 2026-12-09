@@ -1,6 +1,13 @@
 local addonName, ns = ...
 
-function ns.ScanPlayer(preserveGear)
+local scannedGuild, scannedGuildGuid
+
+function ns.InvalidateScannedGuild()
+    scannedGuild, scannedGuildGuid = nil, nil
+    if type(FlockSyncDB) == "table" then FlockSyncDB.collectorGuild = nil end
+end
+
+function ns.ScanPlayer(preserveGear, preserveLogoutGuild)
     if not ns.IsOnboarded() then
         return nil
     end
@@ -63,9 +70,18 @@ function ns.ScanPlayer(preserveGear)
         attunements = ns.ScanAttunements(),
     }
     FlockSyncDB.officerCharacter = ns.FormatCharacterLabel(name, realm)
-    local guildName = IsInGuild() and GetGuildInfo("player") or nil
-    FlockSyncDB.collectorGuild = type(guildName) == "string" and guildName ~= ""
-        and { name = guildName, realm = realm } or nil
+    local inGuild = IsInGuild()
+    local guildName = inGuild and GetGuildInfo("player") or nil
+    if type(guildName) == "string" and guildName ~= "" then
+        scannedGuild = { name = guildName, realm = realm }
+        scannedGuildGuid = guid
+        FlockSyncDB.collectorGuild = scannedGuild
+    elseif preserveLogoutGuild and scannedGuildGuid == guid then
+        FlockSyncDB.collectorGuild = scannedGuild
+    else
+        FlockSyncDB.collectorGuild = nil
+        if not inGuild then scannedGuild, scannedGuildGuid = nil, nil end
+    end
     return character
 end
 

@@ -30,6 +30,7 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
+frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("UPDATE_INSTANCE_INFO")
@@ -52,7 +53,12 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         end
     elseif event == "PLAYER_LOGOUT" then
         -- WoW writes this table on reload/logout; inventory APIs may be gone.
-        ns.CaptureLocalScan(true)
+        ns.CaptureLocalScan(true, true)
+    elseif event == "PLAYER_GUILD_UPDATE" then
+        if ns.IsOwnGuildEvent(event, arg1) then
+            ns.InvalidateScannedGuild()
+            scheduleScan()
+        end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         -- Capture now so logout cannot outrun the delayed broadcast.
         ns.CaptureEquipmentChange(arg1, arg2)

@@ -180,8 +180,8 @@ local function canAggregate()
     return ns.IsPlayerOfficer()
 end
 
-function ns.CaptureLocalScan(preserveGear)
-    local character = ns.ScanPlayer(preserveGear)
+function ns.CaptureLocalScan(preserveGear, preserveLogoutGuild)
+    local character = ns.ScanPlayer(preserveGear, preserveLogoutGuild)
     if not character then
         return nil
     end

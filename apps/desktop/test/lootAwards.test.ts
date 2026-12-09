@@ -27,6 +27,12 @@ test('Lua award queues reject malformed and sparse current-guild lists without d
   assert.equal(lootAwardsFromLua({ lootAwardQueues: { Guild: [award] } }).ok, false);
 });
 
+test('empty guild queues do not require a collector identity, but pending or malformed queues do', () => {
+  assert.deepEqual(lootAwardsFromLua({ lootAwardQueues: { Guild: [], Other: {} } }), { ok: true });
+  assert.equal(lootAwardsFromLua({ lootAwardQueues: { Guild: [award] } }).ok, false);
+  assert.equal(lootAwardsFromLua({ lootAwardQueues: { Guild: 'broken' } }).ok, false);
+});
+
 test('raid-history acknowledgements are required even when there are no pending loot awards', async () => {
   const run = {
     clientId: 'controller:100:1', controllerGuid: 'one', startedAt: 100, endedAt: 200,

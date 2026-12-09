@@ -38,6 +38,18 @@ test('an explicitly empty gear table still represents unequipping all items', ()
   assert.deepEqual(result.payload.officerCharacter.gear.items, []);
 });
 
+test('empty saved guild award queues do not block sync without a collector guild', () => {
+  const source = savedVariables('items = {}').replace(
+    'officerCharacter = "Tester (Realm)",',
+    'officerCharacter = "Tester (Realm)", lootAwardQueues = { ["Guild"] = {} },',
+  );
+  const result = parseFlockSyncLua(source);
+  assert.equal(result.ok, true);
+  if (!result.ok) assert.fail(result.error);
+  assert.equal(result.payload.lootAwards, undefined);
+  assert.equal(result.payload.collectorGuild, undefined);
+});
+
 test('missing or malformed gear items fail validation instead of clearing saved gear', () => {
   for (const items of ['', 'items = false', 'items = "invalid"', 'items = { [1] = false }']) {
     const result = parseFlockSyncLua(savedVariables(items));

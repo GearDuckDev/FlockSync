@@ -9,25 +9,25 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.5.1` (Release channel; candidate) |
-| Desktop | `1.2.0` (unchanged) |
+| Combined GitHub tag | `v1.5.2` (Release channel; candidate) |
+| Desktop | `1.2.1` (updated) |
 | API + web / server | `1.2.0` (unchanged) |
-| Main addon | `1.5.1` (updated) |
+| Main addon | `1.5.2` (updated) |
 | AppHelper | `1.0.0` (unchanged) |
 | Shared types | `1.2.0` (unchanged) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Correct Onyxia quest tracking and infer earlier prerequisites from later
-  progress. Accept either recorded Molten Core attunement quest ID.
-- Existing 1.5.0 installations need only the main addon update. Preserve
-  SavedVariables. Earlier upgrades still require the migration guidance.
-- The previous published combined release is `v1.5.0`. When explicitly preparing
-  the release, use `.\scripts\package-release.ps1 -ReleaseVersion 1.5.1`.
+- Preserve a verified collector guild identity when guild data is unavailable
+  during logout, and avoid treating empty loot-award queues as pending awards.
+- Existing 1.5.1 collectors should update the main addon and Desktop. AppHelper
+  and the server are unchanged. Preserve settings and SavedVariables.
+- The previous published combined release is `v1.5.1`. Prepare this release with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.5.2`.
   Use the normal Release channel, not a GitHub prerelease.
-- In-game attunement verification and real multiplayer rolls, guild transport
-  and raid-instance capture/recovery remain unverified.
+- The maintainer reported the logout sync test works. Real multiplayer rolls,
+  guild transport and raid-instance capture/recovery remain deferred.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 

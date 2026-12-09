@@ -2,6 +2,7 @@ local ns = {}
 local frames, timers, messages, tickers = {}, {}, {}, {}
 local now, pants, officer, guilded, onboarded = 100, true, false, false, true
 local guildNameAvailable = true
+local playerGuid = "Player-1-Test"
 FlockSyncDB = {
     characters = {}, profiles = {}, accountCharacters = {}, staleCharacters = {},
     config = { hasCompletedOnboarding = true },
@@ -27,7 +28,7 @@ function UnitGUID(unit)
     if unit and unit:match("^raid(%d+)$") then
         return "Raid-Member-" .. unit:match("^raid(%d+)$")
     end
-    return "Player-1-Test"
+    return playerGuid
 end
 function UnitName() return "Tester" end
 function GetUnitName() return "Tester Two" end
@@ -134,6 +135,32 @@ assert(character.lastSeenAt == 200)
 guilded = true
 ns.CaptureLocalScan()
 assert(FlockSyncDB.collectorGuild.name == "Guild" and FlockSyncDB.collectorGuild.realm == "1")
+guildNameAvailable = false
+fire("PLAYER_LOGOUT")
+assert(FlockSyncDB.collectorGuild and FlockSyncDB.collectorGuild.name == "Guild",
+    "Logout must preserve this session's verified guild if its name is unavailable")
+playerGuid = "Player-2-Other"
+ns.ScanPlayer(true, true)
+assert(FlockSyncDB.collectorGuild == nil, "A different character must not inherit the cached guild")
+playerGuid, guildNameAvailable = "Player-1-Test", true
+ns.CaptureLocalScan()
+guilded = false
+fire("PLAYER_LOGOUT")
+assert(FlockSyncDB.collectorGuild and FlockSyncDB.collectorGuild.name == "Guild",
+    "Logout must preserve this session's verified guild if guild APIs disappear")
+guilded = true
+ns.CaptureLocalScan()
+fire("PLAYER_GUILD_UPDATE", "target")
+assert(FlockSyncDB.collectorGuild and FlockSyncDB.collectorGuild.name == "Guild",
+    "Another unit's guild update must not invalidate our guild")
+fire("PLAYER_GUILD_UPDATE", "player")
+guilded = false
+fire("PLAYER_LOGOUT")
+assert(FlockSyncDB.collectorGuild == nil,
+    "A player guild change must prevent stale guild identity from being reused")
+guilded = true
+ns.CaptureLocalScan()
+drainTimers()
 local remote = { guid = "Other", name = "Other", realm = "Realm", gear = { updatedAt = 201, items = {} }, lastSeenAt = 201 }
 local _, chunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = remote, guild = "Guild" }))
 for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end

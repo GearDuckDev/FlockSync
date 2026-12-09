@@ -9,6 +9,9 @@ export const lootAwardsFromLua = (
   if (!isRecord(queues)) return { ok: false, error: 'Local loot award queues are invalid; no data was uploaded.' };
   const guild = db.collectorGuild;
   if (!isRecord(guild) || typeof guild.name !== 'string' || guild.name === '') {
+    const empty = Object.values(queues).every((queue) =>
+      (Array.isArray(queue) && queue.length === 0) || (isRecord(queue) && Object.keys(queue).length === 0));
+    if (empty) return { ok: true };
     return { ok: false, error: 'Pending loot awards require the collector guild identity.' };
   }
   const raw = queues[guild.name];

@@ -357,6 +357,20 @@ hides it; old Windows startup entries are rewritten without that argument.
 Collectors only catch broadcasts while logged in; the app cannot retrieve
 messages sent while offline. AppHelper installation and local test overrides
 do not replace server authentication or grant website permissions.
+If Desktop reports that pending loot awards need a collector guild identity,
+preserve the SavedVariables and log into the appropriate guild character before
+logging out and syncing again. Do not delete queued awards to bypass the error.
+
+### Collector logout sync test
+1. Use a separate Windows test account, isolated WoW installation, test guild
+   and test server. Do not use production settings, SavedVariables or credentials.
+2. With WoW closed, install the candidate addons into the test client and run
+   the candidate Desktop app. Configure only the test client and test server.
+3. Log into the test guild character, allow its scan to complete, log out, and
+   wait for Desktop to sync. Expect success and the character on the test site.
+4. Repeat with an empty award queue and, if available, a valid pending award.
+   Never delete a queued award to make the test pass. Restore test addons and
+   close Desktop afterward; report the test step and any redacted error.
 
 Use the server address supplied by your own guild administrator. Fresh desktop
 installs have no server URL configured; they do not connect to a maintainer's
