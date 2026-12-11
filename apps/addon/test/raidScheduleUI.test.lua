@@ -59,6 +59,10 @@ end)
 assert(history.point[3] == -54 and history:GetHeight() == 28)
 local start = ui.find(function(widget) return widget:GetText() == "Start unscheduled" end)
 assert(start.point[3] == -86 and start:IsShown(), "Tracking buttons need a separate row")
+function IsInRaid() return false end
+function IsInInstance() return false, nil end
+schedule.Refresh()
+assert(start:IsShown(), "The unscheduled button must stay visible outside raid groups and instances")
 local row = listOptions.createRow(schedule.list)
 listOptions.bindRow(row, { id = "raid", name = "Long raid name", instanceName = "Test",
     assignments = {}, scheduledDay = "SUN", startTime = "20:00" })

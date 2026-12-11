@@ -19,26 +19,37 @@ local function nowAndReset()
 end
 
 local function readRoster(previous)
-    if not ns.IsReadableLootRaid() or not GetNumGroupMembers or not UnitGUID then
-        return nil, "Raid membership or roster APIs are unavailable."
+    if not GetNumGroupMembers or not UnitGUID then
+        return nil, "Group roster APIs are unavailable."
     end
     local count = GetNumGroupMembers()
-    if not ns.RaidHistoryInteger(count, 1) or count > 40 then
-        return nil, "Raid roster is unavailable."
+    if not ns.RaidHistoryInteger(count, 0) or count > 40 then
+        return nil, "Group roster is unavailable."
+    end
+    -- Raids read raid1..N; parties read player plus party1..N-1; a solo
+    -- officer records just themselves, so dungeon and world runs track too.
+    local units = {}
+    if ns.IsReadableLootRaid() then
+        if count < 1 then return nil, "Raid roster is unavailable." end
+        for index = 1, count do units[index] = "raid" .. index end
+    else
+        if count > 5 then return nil, "Group roster is unavailable." end
+        units[1] = "player"
+        for index = 1, count - 1 do units[index + 1] = "party" .. index end
     end
     local seen, current, result = {}, {}, {}
     for _, guid in ipairs(previous or {}) do seen[guid], result[#result + 1] = true, guid end
-    for index = 1, count do
-        local guid = UnitGUID("raid" .. index)
+    for _, unit in ipairs(units) do
+        local guid = UnitGUID(unit)
         if not ns.RaidHistoryText(guid, 80) or current[guid] then
-            return nil, "Raid roster is incomplete or unreadable; try again."
+            return nil, "Group roster is incomplete or unreadable; try again."
         end
         current[guid] = true
         if not seen[guid] then seen[guid], result[#result + 1] = true, guid end
     end
     local player = UnitGUID("player")
     if not ns.RaidHistoryText(player, 80) or not current[player] then
-        return nil, "The controller is missing from the raid roster."
+        return nil, "The controller is missing from the group roster."
     end
     if #result == 0 or #result > 300 then return nil, "The recorded raid roster is empty or full." end
     table.sort(result)
@@ -105,10 +116,7 @@ end
 
 function ns.StartManualRaidHistory(instanceName)
     if not ns.RaidHistoryText(instanceName, 80) then return false, "An instance name is required." end
-    local inInstance, instanceType = IsInInstance()
-    if not IsInRaid() or not inInstance or instanceType ~= "raid" then
-        return false, "Join a raid group and enter a raid instance before starting an unscheduled run."
-    end
+    -- Unscheduled runs may start anywhere: raid, dungeon party, or solo.
     return ns.StartRaidHistoryRun("MANUAL", {
         instanceName = instanceName:match("^%s*(.-)%s*$")
     })

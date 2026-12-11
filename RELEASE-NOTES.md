@@ -1,33 +1,40 @@
-## FlockSync 1.5.2
+## FlockSync 1.5.3
 
-### More reliable collector syncing
-- Fixes a case where Desktop could report that loot awards require a collector
-  guild identity after logging out, even when the award queues were empty.
-- Preserves the collector's verified guild identity if guild information
-  temporarily disappears during logout. Actual pending awards remain protected:
-  they are not discarded or sent without a valid matching guild identity.
-- Existing SavedVariables, Desktop settings and custom WoW paths are preserved.
+### Guild roster "last seen" stays current
+- Fixes website **Last Seen** dates going stale for guild members who are
+  online but idle. The addon now re-broadcasts presence on a slow heartbeat
+  instead of only when gear, level, or quest events fire, so collectors keep
+  every online member fresh within roughly 10–15 minutes.
+- Collectors logging in late automatically catch up on idle members; the
+  website still updates after the collector's logout -> desktop sync flow.
+- Every member must update their addon for their own last-seen to stay fresh;
+  members on older versions keep the old login-only behavior.
+
+### Unscheduled raid tracking works anywhere
+- The officer **Start unscheduled** tracking button is now always visible and
+  starts tracking in dungeons, parties, solo, and the open world — no longer
+  only inside raid instances with a raid group.
+- Converting a raid to a party or finishing solo no longer pauses tracking;
+  attendance keeps accumulating.
+- Epic loot looted in dungeon instances is now captured into tracked runs and
+  the guild loot ledger.
+- Officer authorization, single-active-run, and database-reset safeguards are
+  unchanged.
 
 ### Upgrade instructions
-1. Collectors already using **1.5.1**: fully exit Desktop, including the tray,
-   and exit WoW. Update the main addon to **1.5.2** and install Desktop
-   **1.2.1** using either the installer or portable download. Keep
-   SavedVariables, settings and your selected client path.
-2. Log into the intended guild character and allow its addon scan to run.
-   Log out, wait for Desktop sync to succeed, then log back in to load returned
-   helper data. Sync each WoW account directory separately.
-3. Members can update the main addon using the raider ZIP or CurseForge.
-   AppHelper **1.0.0** and API/web **1.2.0** are unchanged and do not need
-   reinstalling for an existing 1.5.1 installation.
-4. If Desktop reports that pending awards require a guild identity, preserve
-   the SavedVariables and log into the appropriate guild character before
-   logging out and syncing again. Do not delete queued awards to bypass errors.
-5. Upgrading from before **1.5.0**? Upgrade the server first, preserving its
+1. Exit WoW, then update the main addon to **1.5.3** using the raider ZIP,
+   the collector bundle, or CurseForge. Keep SavedVariables.
+2. Desktop **1.2.1**, AppHelper **1.0.0**, and API/web **1.2.0** are unchanged
+   and do not need reinstalling for an existing 1.5.x installation.
+3. Collectors: after updating, log into the guild character, let the scan run,
+   then log out and let Desktop sync. Sync each WoW account directory
+   separately.
+4. Upgrading from before **1.5.0**? Upgrade the server first, preserving its
    configuration and database, and follow [DEPLOYMENT.md](https://github.com/GearDuckDev/FlockSync/blob/main/DEPLOYMENT.md)
    and [RELEASES.md](https://github.com/GearDuckDev/FlockSync/blob/main/RELEASES.md). Verify backup storage and use the guarded
    server updater. Older raid plans need explicit guild ownership confirmation
    before dated previews or loot locks; old ledger history remains legacy.
-6. Upgrading from before **1.2.0**? Follow the connected-realm/server-ID
+5. Upgrading from before **1.2.0**? Follow the connected-realm/server-ID
    migration in [RELEASES.md](https://github.com/GearDuckDev/FlockSync/blob/main/RELEASES.md#120-connected-realm-and-server-id-migration-candidate-acceptance).
    Do not reset SavedVariables or edit the database to bypass migration.
 
@@ -41,8 +48,8 @@ Full-name entries and entries from 1.2.0 or earlier are unaffected.
   website account required.
 - **FlockSync-Addon-Bundle.zip:** updated main addon and unchanged AppHelper
   for collectors.
-- **FlockSync-Setup-1.2.1-x64.exe:** updated Windows collector installer.
-- **FlockSync-Portable-1.2.1-x64.exe:** updated portable alternative; choose
+- **FlockSync-Setup-1.2.1-x64.exe:** unchanged Windows collector installer.
+- **FlockSync-Portable-1.2.1-x64.exe:** unchanged portable alternative; choose
   one Desktop download, not both.
 - **FlockSync_Remote_Server_Deploy.zip:** unchanged server code and deployment
   tools; it is not a prebuilt Docker image.
@@ -54,8 +61,8 @@ Collectors need both addons, Desktop, and an authorized OFFICER/ADMIN login.
 ### Component versions
 | Component | Version | Status |
 | --- | --- | --- |
-| Main addon | **1.5.2** | Updated |
-| Desktop | **1.2.1** | Updated |
+| Main addon | **1.5.3** | Updated |
+| Desktop | **1.2.1** | Unchanged; reinstall not required |
 | AppHelper | **1.0.0** | Unchanged; reinstall not required |
 | API/web | **1.2.0** | Unchanged; reinstall not required |
 | Shared types | **1.2.0** | Unchanged |
@@ -63,20 +70,21 @@ Collectors need both addons, Desktop, and an authorized OFFICER/ADMIN login.
 
 ### Update channel
 This is a normal **Release**, not a prerelease. Publish one GitHub release
-tagged **v1.5.2** with all six assets. The CurseForge workflow publishes the
-main addon as **1.5.2** on the matching channel; avoid duplicate manual uploads.
+tagged **v1.5.3** with all six assets. The CurseForge workflow publishes the
+main addon as **1.5.3** on the matching channel; avoid duplicate manual uploads.
 
 ---
 
 ### Maintainer / next-agent handoff
-The maintainer reported that the logout sync fix works. Automated targeted
-addon and Desktop regression tests and workspace typecheck passed before
-release packaging. This report does not establish that every pending-award,
-guild-change or multiplayer scenario was tested in game. Use the
-[collector logout sync checklist](./README.md#collector-logout-sync-test) for
-follow-up testing if needed.
+The maintainer confirmed in game that the last-seen heartbeat works. The
+always-available raid tracking changes passed the full addon Lua suite but
+have not been game-tested yet; pending in-game checks: start unscheduled
+tracking solo in the open world, in a dungeon party (verify party roster and
+dungeon epic loot capture), and confirm raid-to-party conversion keeps the
+run active. API production and updates suites and the workspace typecheck
+passed before release packaging.
 
-`v1.5.1` is published; `v1.5.2` is an uncommitted candidate. No commit, push,
+`v1.5.2` is published; `v1.5.3` is an uncommitted candidate. No commit, push,
 tag, publication or deployment is authorized by preparation alone. Recheck
 source, manifest, archive contents and publication state before publishing.
 Never reuse an existing tag or assume artifacts are fresh.

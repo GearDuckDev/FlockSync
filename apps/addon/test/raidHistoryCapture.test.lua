@@ -7,7 +7,14 @@ local data = {
     { guid = "Player-1-0002", name = nil, online = nil },
 }
 local function entry(unit) return data[tonumber(unit:match("%d+"))] end
-function UnitGUID(unit) return unit == "player" and player or entry(unit).guid end
+function UnitGUID(unit)
+    if unit == "player" then return player end
+    if unit:match("^party") then
+        local member = data[tonumber(unit:match("%d+")) + 1]
+        return member and member.guid
+    end
+    return entry(unit).guid
+end
 function GetUnitName(unit) return entry(unit).name end
 function UnitIsConnected(unit) return entry(unit).online end
 function GetNumGroupMembers() return #data end
@@ -108,8 +115,9 @@ FlockSyncDB.databaseResetAt = 0
 assert(ns.ResumeRaidHistory())
 inRaid = false
 ui.fire("GROUP_ROSTER_UPDATE")
-assert(resetRun.status == "PAUSED" and #resetRun.rosterGuids == 2, "Leaving the raid pauses tracking")
-assert(ns.FinishRaidHistory(), "An officer may finish a paused run after leaving")
+assert(resetRun.status == "ACTIVE" and #resetRun.rosterGuids == 2,
+    "Leaving the raid keeps tracking with the party roster")
+assert(ns.FinishRaidHistory(), "An officer may finish after leaving the raid")
 local secret = {}
 function issecretvalue(value) return value == secret end
 now = secret
@@ -139,6 +147,22 @@ data = { { guid = player }, { guid = player } }
 assert(not ns.StartManualRaidHistory("Test"), "Duplicate live roster GUIDs must fail closed")
 data = { { guid = "Player-1-other" } }
 assert(not ns.StartManualRaidHistory("Test"), "A missing controller must fail closed")
+
+-- Unscheduled tracking works outside raid groups and raid instances.
+inRaid, inInstance, instanceType = false, true, "party"
+FlockSyncDB = {}
+data = { { guid = player }, { guid = "Player-1-0002" } }
+local partyOk, partyRun = ns.StartManualRaidHistory("The Deadmines")
+assert(partyOk and #partyRun.rosterGuids == 2 and partyRun.rosterGuids[2] == "Player-1-0002",
+    "A dungeon party must support unscheduled tracking")
+assert(ns.FinishRaidHistory())
+inInstance, instanceType = false, nil
+FlockSyncDB = {}
+data = {}
+local soloOk, soloRun = ns.StartManualRaidHistory("Elwynn Forest")
+assert(soloOk and #soloRun.rosterGuids == 1 and soloRun.rosterGuids[1] == player,
+    "A solo officer can start unscheduled tracking anywhere")
+assert(ns.FinishRaidHistory())
 
 now, inRaid, inInstance, instanceType = 3000, true, true, "raid"
 player = "Player-1-0001"

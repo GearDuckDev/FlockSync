@@ -134,7 +134,7 @@ local function onLoot(message, _, _, _, _, _, _, _, _, _, _, guid)
         return
     end
     local inInstance, instanceType = IsInInstance()
-    if not inInstance or instanceType ~= "raid" then
+    if not inInstance or (instanceType ~= "raid" and instanceType ~= "party") then
         return
     end
     local link = message:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")

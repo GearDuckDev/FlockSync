@@ -462,4 +462,35 @@ assert(FlockSyncDB.characters[olderGuid].realm == "6932" and FlockSyncDB.charact
 UnitGUID = function() return "Player-6932-00AA" end
 assert(ns.GetPlayerRealm() == "6932", "Every server id resolves without a lookup table")
 UnitGUID = function() return "Player-Unknown" end
-assert(ns.GetPlayerRealm() == nil and ns.CaptureLocalScan() == nil, "Never guess an identity without a server id")print("Local scan export, logout flush, empty gear, epochs, officer aggregation and GUID server identity: passed")
+assert(ns.GetPlayerRealm() == nil and ns.CaptureLocalScan() == nil, "Never guess an identity without a server id")
+
+-- 8. Online heartbeat: idle members must keep rebroadcasting lastSeenAt
+UnitGUID = function() return "Player-1-Test" end
+messages, tickers, timers = {}, {}, {}
+now = 2000
+fire("PLAYER_ENTERING_WORLD")
+assert(#tickers == 1, "Entering world must start the heartbeat ticker")
+local heartbeat = tickers[1]
+fire("PLAYER_ENTERING_WORLD")
+assert(#tickers == 1, "Re-entering world must not start a second heartbeat ticker")
+drainTimers()
+local loginSend = tickers[#tickers]
+while loginSend ~= heartbeat and not loginSend.cancelled do loginSend.callback() end
+local sentAtLogin = #messages
+assert(sentAtLogin > 0, "Login scan must broadcast")
+heartbeat.callback()
+assert(#messages == sentAtLogin, "Heartbeat tick inside the window must stay silent")
+now = 2700
+heartbeat.callback()
+local idleSend = tickers[#tickers]
+while idleSend ~= heartbeat and not idleSend.cancelled do idleSend.callback() end
+assert(#messages > sentAtLogin, "Idle heartbeat must rebroadcast after the interval")
+assert(FlockSyncDB.characters["Player-1-Test"].lastSeenAt == 2700,
+    "Heartbeat rebroadcast must carry a fresh lastSeenAt")
+local heartbeatSeenAt
+for i = sentAtLogin + 1, #messages do
+    local payload = ns.ReassembleChunk(messages[i].chunk, "Tester Two")
+    if payload then heartbeatSeenAt = ns.Deserialize(payload).data.lastSeenAt end
+end
+assert(heartbeatSeenAt == 2700, "Broadcast payload must report the heartbeat lastSeenAt")
+print("Local scan export, logout flush, empty gear, epochs, officer aggregation and GUID server identity: passed")

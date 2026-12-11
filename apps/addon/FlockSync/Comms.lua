@@ -5,6 +5,9 @@ local SEND_INTERVAL = 0.5
 local GUILD_RETRY_DELAY = 2
 local GUILD_RETRY_LIMIT = 15
 local HEARTBEAT_INTERVAL = 600
+-- Tick at half the heartbeat so an event broadcast can never stretch the gap
+-- between sends much past the interval; PublishLocalScan gates actual sends.
+local HEARTBEAT_TICK = HEARTBEAT_INTERVAL / 2
 
 -- Outbound messages wait here; a ticker sends one chunk every SEND_INTERVAL
 -- seconds and is cancelled once the queue drains, so nothing runs while idle.
@@ -15,6 +18,7 @@ local lastBroadcastFingerprint = nil
 local lastBroadcastAt = 0
 local pendingCharacterData = nil
 local characterRetryActive = false
+local heartbeatTicker = nil
 
 local function sendNext()
     local head = sendQueue[1]
@@ -211,6 +215,19 @@ function ns.PublishLocalScan(onlyIfChanged)
         end
     end
     return character
+end
+
+-- Idle players fire no scan events after login, so without a heartbeat their
+-- lastSeenAt freezes at login time for every collector. This slow ticker keeps
+-- online members fresh; PublishLocalScan(true) still skips sends made within
+-- the heartbeat window, so nothing extra goes out after event broadcasts.
+function ns.StartHeartbeatTicker()
+    if heartbeatTicker then
+        return
+    end
+    heartbeatTicker = C_Timer.NewTicker(HEARTBEAT_TICK, function()
+        ns.PublishLocalScan(true)
+    end)
 end
 
 local function handleAddonMessage(_, _, prefix, chunk, _, sender)

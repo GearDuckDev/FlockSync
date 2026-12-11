@@ -46,6 +46,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "PLAYER_ENTERING_WORLD" then
         ns.RegisterAccountCharacter()
         ns.RequestLockouts()
+        ns.StartHeartbeatTicker()
         scheduleScan()
         -- Delay so the loading screen is gone and guild/unit data is ready.
         if arg1 ~= false or arg2 ~= false then

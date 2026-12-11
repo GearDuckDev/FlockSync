@@ -41,12 +41,10 @@ function ns.BuildRaidHistoryControls(parent)
     local refresh
 
     local manual = ns.AddPanelButton(parent, "Start unscheduled", 130, function()
-        local inInstance, instanceType = IsInInstance()
-        if not IsInRaid() or not inInstance or instanceType ~= "raid" then
-            print("FlockSync: Enter a raid instance with a raid group to start unscheduled tracking.")
-            return
-        end
-        local ok, result = ns.StartManualRaidHistory(GetInstanceInfo())
+        -- Works anywhere: raids, dungeon parties, or solo in the open world.
+        local name = GetInstanceInfo()
+        if (type(name) ~= "string" or name == "") and GetZoneText then name = GetZoneText() end
+        local ok, result = ns.StartManualRaidHistory(name)
         if not ok then print("FlockSync: " .. tostring(result)) end
         refresh()
     end)
@@ -99,8 +97,7 @@ function ns.BuildRaidHistoryControls(parent)
         else
             status:SetText(string.format("No raid tracked. Local queue: %d pending; %d conflicts.",
                 unsynced, conflicts))
-            local inInstance, instanceType = IsInInstance()
-            manual:SetShown(IsInRaid() and inInstance and instanceType == "raid")
+            manual:Show()
             action:Hide()
             finish:Hide()
         end

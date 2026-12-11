@@ -1,5 +1,5 @@
 local ns = {}
-local clock, guid = 100, "Player-Main"
+local clock, guid = 100, "Player-1-Main"
 local inventory = { [7] = { itemId = 100, itemLink = "item:100" } }
 local profiles = {}
 local frames, timers = {}, {}
@@ -23,7 +23,10 @@ function CreateFrame()
     return frame
 end
 C_ChatInfo = { RegisterAddonMessagePrefix = function() end }
-C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+C_Timer = {
+    After = function(_, callback) timers[#timers + 1] = callback end,
+    NewTicker = function() return { Cancel = function() end } end,
+}
 ns.IsOnboarded = function() return true end
 ns.GetPlayerFullName = function() return guid end
 ns.RegisterAccountCharacter = function() end
@@ -46,7 +49,7 @@ end
 ns.AttunementsEpoch = function() return 0 end
 ns.ReviveStaleCharacter = function() end
 local sep = package.config:sub(1, 1)
-for _, name in ipairs({ "Core.lua", "Scanner.lua", "Comms.lua", "Events.lua" }) do
+for _, name in ipairs({ "Ruleset.lua", "RealmMigration.lua", "Core.lua", "Scanner.lua", "Comms.lua", "Events.lua" }) do
     local file = table.concat({ "apps", "addon", "FlockSync", name }, sep)
     assert(loadfile(file))("FlockSync", ns)
 end
@@ -71,13 +74,13 @@ assert(FlockSyncDB.exportedAt == 101, "Logout must capture the saved export")
 ns.CaptureLocalScan()
 assert(#savedGear().items == 1, "An unavailable empty inventory must not clear prior gear")
 
-guid = "Player-Alt"
+guid = "Player-1-Alt"
 clock = 102
 inventory = { [1] = { itemId = 200, itemLink = "item:200" } }
 event("PLAYER_ENTERING_WORLD", true, false)
 ns.CaptureLocalScan()
 assert(savedGear().items[1].itemId == 200)
-assert(savedGear("Player-Main").items[1].itemId == 100, "Changing characters preserves the main")
+assert(savedGear("Player-1-Main").items[1].itemId == 100, "Changing characters preserves the main")
 inventory = {}
 event("PLAYER_LOGOUT")
 assert(savedGear().items[1].itemId == 200, "Alt logout also preserves gear")
