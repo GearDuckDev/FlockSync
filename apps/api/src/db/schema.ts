@@ -62,6 +62,8 @@ export const characters = sqliteTable("characters", {
   gearJson: text("gear_json").notNull(),
   gearUpdatedAt: integer("gear_updated_at").notNull(),
   lastSeenAt: integer("last_seen_at").notNull(),
+  addonVersion: text("addon_version"),
+  addonVersionUpdatedAt: integer("addon_version_updated_at"),
   availabilityJson: text("availability_json").notNull().default("null"),
   availabilityUpdatedAt: integer("availability_updated_at").notNull().default(0),
   lockoutsJson: text("lockouts_json").notNull().default("null"),

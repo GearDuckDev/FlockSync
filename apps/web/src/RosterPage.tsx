@@ -9,6 +9,8 @@ import { RosterTable } from './components/RosterTable';
 import { RosterMobileList } from './components/RosterMobileList';
 import { GearDrawer } from './components/GearDrawer';
 
+const VERSION_DISPLAY_KEY = 'flocksync.showAddonVersions';
+
 interface Props {
   data: DashboardData;
   onCreateTask: (character: Character, title: string) => void;
@@ -16,10 +18,12 @@ interface Props {
 }
 
 export const RosterPage = ({ data, canManage, onCreateTask }: Props): React.JSX.Element => {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { roster, setRoster, handleError } = data;
   const [selectedGuid, setSelectedGuid] = useState<string | null>(null);
   const [busyGuid, setBusyGuid] = useState<string | null>(null);
+  const [showVersions, setShowVersions] = useState(() => localStorage.getItem(VERSION_DISPLAY_KEY) === 'true');
+  const showAddonVersion = user?.role === 'ADMIN' && showVersions;
 
   const toggle = async (c: Character): Promise<void> => {
     if (!token) return;
@@ -79,6 +83,15 @@ export const RosterPage = ({ data, canManage, onCreateTask }: Props): React.JSX.
   return (
     <div className="space-y-4 lg:space-y-5">
       <SummaryCards stats={stats} />
+      {user?.role === 'ADMIN' && (
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          <input type="checkbox" checked={showVersions} onChange={(event) => {
+            setShowVersions(event.target.checked);
+            localStorage.setItem(VERSION_DISPLAY_KEY, String(event.target.checked));
+          }} />
+          Show last reported addon versions
+        </label>
+      )}
       <div className={selected ? 'fold:grid fold:grid-cols-[minmax(0,1fr)_20rem] fold:items-start fold:gap-4 lg:block' : ''}>
         <RosterMobileList
           groups={groups}
@@ -87,6 +100,7 @@ export const RosterPage = ({ data, canManage, onCreateTask }: Props): React.JSX.
           onSaveAlias={(k, a) => void saveAlias(k, a)}
           onPurge={(c) => void purge(c)}
           canManage={canManage}
+          showAddonVersion={showAddonVersion}
           busyGuid={busyGuid}
           onSelect={(c) => setSelectedGuid((prev) => (prev === c.guid ? null : c.guid))}
           onToggle={(c) => void toggle(c)}
@@ -98,6 +112,7 @@ export const RosterPage = ({ data, canManage, onCreateTask }: Props): React.JSX.
           onSaveAlias={(k, a) => void saveAlias(k, a)}
           onPurge={(c) => void purge(c)}
           canManage={canManage}
+          showAddonVersion={showAddonVersion}
           busyGuid={busyGuid}
           onSelect={(c) => setSelectedGuid(c.guid)}
           onToggle={(c) => void toggle(c)}

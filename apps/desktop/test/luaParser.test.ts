@@ -38,6 +38,19 @@ test('an explicitly empty gear table still represents unequipping all items', ()
   assert.deepEqual(result.payload.officerCharacter.gear.items, []);
 });
 
+test('per-character addon reports survive parsing and malformed reports fail validation', () => {
+  const source = savedVariables('items = {}').replace(
+    'classId = 1, level = 60, isActive = true, lastSeenAt = 100,',
+    'classId = 1, level = 60, isActive = true, lastSeenAt = 100, addonVersion = { version = "1.6.0", updatedAt = 90 },',
+  );
+  const result = parseFlockSyncLua(source);
+  assert.equal(result.ok, true);
+  if (!result.ok) assert.fail(result.error);
+  assert.deepEqual(result.payload.characters[0]?.addonVersion, { version: '1.6.0', updatedAt: 90 });
+  assert.equal(parseFlockSyncLua(source.replace('updatedAt = 90', 'updatedAt = 101')).ok, false);
+  assert.equal(parseFlockSyncLua(source.replace('version = "1.6.0"', 'version = "invalid"')).ok, false);
+});
+
 test('empty saved guild award queues do not block sync without a collector guild', () => {
   const source = savedVariables('items = {}').replace(
     'officerCharacter = "Tester (Realm)",',

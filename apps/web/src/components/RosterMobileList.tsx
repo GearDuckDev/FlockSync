@@ -7,11 +7,13 @@ import { classInfo } from '../lib/wow';
 import { OffSpec, RoleBadge, StatusBadge } from './Badges';
 import { AvailabilityBadge, LockoutBadges } from './TrackingBadges';
 import { Timestamp } from './Timestamp';
+import { AddonVersionBadge } from './AddonVersionBadge';
 
 interface Props {
   groups: RosterGroup[];
   aliases: Map<string, string>;
   canManage: boolean;
+  showAddonVersion: boolean;
   busyGuid: string | null;
   selectedGuid: string | null;
   onSelect: (c: Character) => void;
@@ -28,7 +30,7 @@ interface CardProps extends Omit<Props, 'groups' | 'aliases' | 'onSaveAlias'> {
 }
 
 const CharacterCard = ({
-  character: c, alt, orphan, canManage, busyGuid, selectedGuid, onSelect, onToggle, onCreateTask, onPurge,
+  character: c, alt, orphan, canManage, showAddonVersion, busyGuid, selectedGuid, onSelect, onToggle, onCreateTask, onPurge,
 }: CardProps): React.JSX.Element => {
   const info = classInfo(c.classId);
   const isSelected = selectedGuid === c.guid;
@@ -46,6 +48,7 @@ const CharacterCard = ({
         >
           {alt && <CornerDownRight size={14} className="shrink-0 text-slate-500" />}
           <span className="truncate" style={{ color: info.color }}>{c.name}</span>
+          {showAddonVersion && <AddonVersionBadge character={c} />}
           {!alt && !orphan && (
             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">Main</span>
           )}

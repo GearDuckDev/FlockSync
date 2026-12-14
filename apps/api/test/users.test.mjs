@@ -120,6 +120,37 @@ test("registration, admin user management, and role guards", async () => {
       email: "officer@example.com", password: "secret1"
     });
     const officerToken = officerLogin.body.token;
+    const epoch = Math.floor(Date.now() / 1000) - 20;
+    const character = {
+      guid: "Player-1-VersionTest", name: "Version Test", realm: "1", classId: 1, level: 60,
+      isActive: true, role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: epoch },
+      gear: { items: [], updatedAt: epoch }, lastSeenAt: epoch,
+      addonVersion: { version: "1.5.0", updatedAt: epoch }
+    };
+    const sync = (value) => call("POST", "/api/sync", adminToken, {
+      addonVersion: "1.5.0", officerCharacter: value, characters: [], exportedAt: epoch + 10
+    });
+    assert.equal((await sync(character)).status, 200);
+    const savedVersion = async (token) => (await call("GET", "/api/roster?includeInactive=true", token))
+      .body.find((entry) => entry.guid === character.guid);
+    assert.deepEqual((await savedVersion(adminToken)).addonVersion, character.addonVersion);
+    assert.equal((await savedVersion(memberToken)).addonVersion, undefined);
+    assert.equal((await savedVersion(officerToken)).addonVersion, undefined);
+    const status = await call("PATCH", `/api/roster/${character.guid}/status`, officerToken, { isActive: false });
+    assert.equal(status.status, 200);
+    assert.equal(status.body.addonVersion, undefined, "Officer status response must not expose versions");
+    const { addonVersion: ignored, ...withoutVersion } = character;
+    assert.equal((await sync({ ...withoutVersion, lastSeenAt: epoch + 5 })).status, 200);
+    assert.deepEqual((await savedVersion(adminToken)).addonVersion, character.addonVersion);
+    assert.equal((await sync({ ...character, addonVersion: { version: "1.7.0", updatedAt: epoch } })).status, 200);
+    assert.deepEqual((await savedVersion(adminToken)).addonVersion, character.addonVersion);
+    assert.equal((await sync({ ...character, lastSeenAt: epoch + 1,
+      addonVersion: { version: "1.6.0", updatedAt: epoch + 1 } })).status, 200);
+    assert.deepEqual((await savedVersion(adminToken)).addonVersion, { version: "1.6.0", updatedAt: epoch + 1 });
+    assert.equal((await sync(character)).status, 200);
+    assert.deepEqual((await savedVersion(adminToken)).addonVersion, { version: "1.6.0", updatedAt: epoch + 1 });
+    assert.equal((await sync({ ...character, addonVersion: { version: "invalid", updatedAt: epoch } })).status, 400);
+    assert.equal((await call("DELETE", `/api/roster/${character.guid}`, adminToken)).status, 204);
     const officerPath = `/api/users/${created.body.id}/username`;
     assert.equal((await call("PATCH", officerPath, officerToken, { username: "OfficerRenamed" })).status, 200);
     assert.equal((await call("PATCH", usernamePath, officerToken, { username: "Forbidden" })).status, 403);

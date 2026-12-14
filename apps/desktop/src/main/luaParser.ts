@@ -18,7 +18,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const CHARACTER_KEYS = [
   'guid', 'name', 'realm', 'classId', 'level', 'mainCharacterGuid', 'mainCharacterName',
-  'isActive', 'role', 'gear', 'availability', 'lockouts', 'professions', 'gearGoals', 'attunements', 'lastSeenAt',
+  'isActive', 'role', 'gear', 'availability', 'lockouts', 'professions', 'gearGoals', 'attunements',
+  'addonVersion', 'lastSeenAt',
 ] as const;
 
 const pick = (src: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> => {

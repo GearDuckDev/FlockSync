@@ -64,6 +64,8 @@ C_ChatInfo = {
     end,
 }
 ns.IsOnboarded = function() return onboarded end
+ns.GetAddonVersion = function() return "1.5.3" end
+ns.AddonVersionAtLeast = function(version) return version == "1.5.3" or version == "1.6.0" end
 ns.GetProfile = function()
     FlockSyncDB.profiles["Player-1-Test"] = FlockSyncDB.profiles["Player-1-Test"] or {
         role = { primaryRole = "DPS", offSpecEnabled = false, updatedAt = 1 },
@@ -115,6 +117,7 @@ end
 ns.PublishLocalScan()
 assert(FlockSyncDB.characters["Player-1-Test"].gear.items[1].slotId == 7)
 assert(FlockSyncDB.characters["Player-1-Test"].lastSeenAt == 100)
+assert(FlockSyncDB.characters["Player-1-Test"].addonVersion.version == "1.5.3")
 now, pants = 200, false
 fire("PLAYER_EQUIPMENT_CHANGED", 7, false)
 assert(#timers == 1)
@@ -124,6 +127,21 @@ local character = FlockSyncDB.characters["Player-1-Test"]
 assert(#character.gear.items == 0, "Removed pants must disappear from the exported character")
 assert(character.gear.updatedAt == 200)
 assert(character.lastSeenAt == 200)
+assert(character.addonVersion.version == "1.5.3" and character.addonVersion.updatedAt == 200)
+local versionCharacter = { lastSeenAt = 200, addonVersion = { version = "1.5.3", updatedAt = 200 } }
+FlockSyncDB.characters["Version-Test"] = versionCharacter
+ns.MergeCharacter({ guid = "Version-Test", lastSeenAt = 199,
+    addonVersion = { version = "1.6.0", updatedAt = 199 } })
+assert(versionCharacter.addonVersion.version == "1.5.3", "Older version reports must not replace newer ones")
+ns.MergeCharacter({ guid = "Version-Test", lastSeenAt = 201,
+    addonVersion = { version = "1.6.0", updatedAt = 201, extra = "discard" } })
+assert(versionCharacter.addonVersion.version == "1.6.0" and versionCharacter.addonVersion.extra == nil)
+ns.MergeCharacter({ guid = "Version-Test", lastSeenAt = 202 })
+assert(versionCharacter.addonVersion.version == "1.6.0", "Older addons must not erase a known report")
+ns.MergeCharacter({ guid = "Version-Test", lastSeenAt = 203,
+    addonVersion = { version = "bad", updatedAt = 203 } })
+assert(versionCharacter.addonVersion.version == "1.6.0", "Malformed guild reports must not replace a version")
+FlockSyncDB.characters["Version-Test"] = nil
 assert(FlockSyncDB.exportedAt == 200)
 assert(#messages == 0, "Logout capture must not broadcast")
 assert(FlockSyncDB.collectorGuild == nil, "Guildless scans must not request a collector grant")

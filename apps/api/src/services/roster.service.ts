@@ -91,6 +91,8 @@ const toCharacter = (row: CharacterRow, availability?: PlayerAvailability): Char
   ...(availability ? { availability } : {}),
   ...lockoutsOf(row),
   ...trackingOf(row),
+  ...(row.addonVersion !== null && row.addonVersionUpdatedAt !== null
+    ? { addonVersion: { version: row.addonVersion, updatedAt: row.addonVersionUpdatedAt } } : {}),
   lastSeenAt: row.lastSeenAt
 });
 

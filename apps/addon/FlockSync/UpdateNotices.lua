@@ -34,6 +34,34 @@ local function newer(left, right)
     return false
 end
 
+function ns.IsAddonVersionUpdate(candidate, installed)
+    local _, candidateChannel = parseVersion(candidate)
+    local _, installedChannel = parseVersion(installed)
+    return candidateChannel ~= nil and installedChannel ~= nil
+        and ranks[candidateChannel] >= ranks[installedChannel] and newer(candidate, installed)
+end
+
+function ns.AddonVersionAtLeast(candidate, reference)
+    return parseVersion(candidate) ~= nil and parseVersion(reference) ~= nil
+        and not newer(reference, candidate)
+end
+
+local mainNoticeShown = false
+
+local function announceMain(message)
+    if mainNoticeShown then return end
+    mainNoticeShown = true
+    print("|cff33ccffFlockSync:|r " .. message)
+    ns.ShowAddonUpdateNotice(message)
+end
+
+function ns.NoticeGuildAddonVersion(version)
+    local installed = ns.GetAddonVersion()
+    if mainNoticeShown or not ns.IsAddonVersionUpdate(version, installed) then return end
+    announceMain("A guildmate is running v" .. version
+        .. " (installed: v" .. installed .. "). Check CurseForge for an update.")
+end
+
 -- Metadata received during play is only cached; notification happens on login.
 function ns.CacheAddonReleases(catalog)
     if type(catalog) ~= "table" then return end
@@ -83,18 +111,18 @@ end
 local checkedThisLogin = false
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-frame:SetScript("OnEvent", function(_, _, isInitialLogin)
-    if not isInitialLogin or checkedThisLogin then return end
+frame:SetScript("OnEvent", function(_, _, isInitialLogin, isReloadingUi)
+    if (not isInitialLogin and not isReloadingUi) or checkedThisLogin then return end
     checkedThisLogin = true
     local installed = ns.GetAddonVersion()
     local latest = latestUpdate(installed, ns.CompactAddonReleases())
-    if latest then
-        print("|cff33ccffFlockSync:|r v" .. latest
+    if latest and not mainNoticeShown then
+        announceMain("v" .. latest
             .. " is available (installed: v" .. installed
             .. "). Update through CurseForge; select Alpha or Beta there for preview builds.")
     end
     -- Only a loaded helper identifies an officer-component installation.
-    if type(FlockSyncHelperDB) ~= "table" then return end
+    if not isInitialLogin or type(FlockSyncHelperDB) ~= "table" then return end
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     local helperVersion = metadata and metadata("FlockSync_AppHelper", "Version")
     local helperLatest = latestUpdate(helperVersion, FlockSyncHelperDB.helperReleases)

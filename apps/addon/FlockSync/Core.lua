@@ -88,6 +88,15 @@ function ns.MergeCharacter(incoming)
     local existing = FlockSyncDB.characters[incoming.guid]
     -- Older senders broadcast a realm name (or ""); the GUID is authoritative.
     incoming.realm = ns.GuidServerId(incoming.guid) or incoming.realm
+    local version = incoming.addonVersion
+    if type(version) ~= "table" or not ns.AddonVersionAtLeast(version.version, version.version)
+        or type(version.updatedAt) ~= "number" or version.updatedAt < 0
+        or version.updatedAt % 1 ~= 0 or type(incoming.lastSeenAt) ~= "number"
+        or version.updatedAt > incoming.lastSeenAt then
+        incoming.addonVersion = nil
+    else
+        incoming.addonVersion = { version = version.version, updatedAt = version.updatedAt }
+    end
     if not existing then
         FlockSyncDB.characters[incoming.guid] = incoming
         return
@@ -126,6 +135,11 @@ function ns.MergeCharacter(incoming)
     end
     if ns.AttunementsEpoch(incoming.attunements) > ns.AttunementsEpoch(existing.attunements) then
         existing.attunements = incoming.attunements
+    end
+    if incoming.addonVersion and incoming.addonVersion.updatedAt
+        > (type(existing.addonVersion) == "table" and type(existing.addonVersion.updatedAt) == "number"
+            and existing.addonVersion.updatedAt or -1) then
+        existing.addonVersion = incoming.addonVersion
     end
     if type(incoming.lastSeenAt) == "number"
         and incoming.lastSeenAt >= (existing.lastSeenAt or 0) then

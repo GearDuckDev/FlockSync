@@ -454,6 +454,12 @@ Validate with `pnpm run typecheck` and `pnpm build`. Package with
 `.\scripts\package-release.ps1 -ReleaseVersion <new-version>`; see
 [RELEASES.md](./RELEASES.md) for tests, all six downloads, and publishing rules.
 Update checks compare component versions, not the overall release tag.
+On the roster, administrators can enable **Show last reported addon versions**
+to see each character's main-addon version beside their name. This browser-only
+preference is off by default. Reports arrive through the collector's normal
+logout and Desktop sync, can be stale, and show **unknown** until received.
+Updating the server, Desktop, and both the member and collector addons is
+necessary; an older API must be updated before the new Desktop client.
 
 ## Permissions, privacy, and troubleshooting
 

@@ -6,6 +6,7 @@ import { PlayerGearGoalsSchema } from "./gearGoals.js";
 import { PlayerProfessionsSchema } from "./professions.js";
 import { PlayerLockoutsSchema } from "./lockouts.js";
 import { PlayerRoleSchema } from "./roles.js";
+import { ReleaseVersionSchema } from "./releases.js";
 
 export const CharacterSchema = z.object({
   guid: z.string().min(1),
@@ -23,7 +24,14 @@ export const CharacterSchema = z.object({
   professions: PlayerProfessionsSchema.optional(),
   attunements: z.array(AttunementChainSchema).optional(),
   gearGoals: PlayerGearGoalsSchema.optional(),
+  addonVersion: z.object({
+    version: ReleaseVersionSchema.max(64),
+    updatedAt: z.number().int().nonnegative()
+  }).strict().optional(),
   lastSeenAt: z.number().int().nonnegative()
-}).strict();
+}).strict().refine(
+  (character) => !character.addonVersion || character.addonVersion.updatedAt <= character.lastSeenAt,
+  { message: "Addon version cannot be newer than last seen", path: ["addonVersion", "updatedAt"] }
+);
 
 export type Character = z.infer<typeof CharacterSchema>;

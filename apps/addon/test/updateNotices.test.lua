@@ -4,9 +4,12 @@ if not UPDATE_NOTICES_SOURCE then
     f:close()
 end
 
-local frames, output = {}, {}
+local frames, output, popups = {}, {}, {}
 local installed = "0.2.0"
-local ns = { GetAddonVersion = function() return installed end }
+local ns = {
+    GetAddonVersion = function() return installed end,
+    ShowAddonUpdateNotice = function(message) popups[#popups + 1] = message end,
+}
 local realCreateFrame, realPrint = CreateFrame, print
 CreateFrame = function()
     local frame = {}
@@ -30,12 +33,11 @@ end
 local function login(version, releases)
     installed = version
     FlockSyncDB = {}
-    frames, output = {}, {}
+    frames, output, popups = {}, {}, {}
     assert(loadstring or load)(UPDATE_NOTICES_SOURCE)("FlockSync", ns)
     ns.CacheAddonReleases(releases)
-    frames[1].callback(nil, "PLAYER_ENTERING_WORLD", false, true)
     frames[1].callback(nil, "PLAYER_ENTERING_WORLD", false, false)
-    assert(#output == 0, "UI reloads and zone transitions must not check")
+    assert(#output == 0, "Zone transitions must not check")
     frames[1].callback(nil, "PLAYER_ENTERING_WORLD", true)
 end
 
@@ -43,8 +45,11 @@ login("0.2.0", catalog(nil, "0.3.0-beta", "0.4.0-alpha"))
 assert(#output == 0, "Stable installs must not see previews")
 login("0.2.0", catalog("0.3.0", "0.4.0-beta", "0.5.0-alpha"))
 assert(#output == 1 and output[1]:find("v0.3.0 is available", 1, true))
+assert(#popups == 1 and popups[1]:find("v0.3.0 is available", 1, true))
 frames[1].callback(nil, "PLAYER_ENTERING_WORLD", true)
-assert(#output == 1, "Repeated events must not print again")
+assert(#output == 1 and #popups == 1, "Repeated events must not print or open again")
+ns.NoticeGuildAddonVersion("0.4.0")
+assert(#output == 1 and #popups == 1, "Cached and peer notices share one session limit")
 ns.CacheAddonReleases(catalog("0.4.0", nil, nil))
 assert(#output == 1, "Metadata received mid-session must not print")
 assert(FlockSyncDB.addonReleases.release == "0.4.0")
@@ -74,7 +79,24 @@ login("unknown", catalog("0.3.0", nil, nil))
 assert(#output == 0, "An unknown installed version cannot be compared")
 installed = "0.2.0"
 frames[1].callback(nil, "PLAYER_ENTERING_WORLD", false, true)
-assert(#output == 0, "UI reload must not trigger a check")
+assert(#output == 0, "A reload with no valid release metadata must stay quiet")
+
+installed, FlockSyncDB = "0.2.0", {}
+frames, output, popups = {}, {}, {}
+assert(loadstring or load)(UPDATE_NOTICES_SOURCE)("FlockSync", ns)
+ns.CacheAddonReleases(catalog("0.3.0", nil, nil))
+frames[1].callback(nil, "PLAYER_ENTERING_WORLD", false, true)
+assert(#output == 1 and #popups == 1, "A UI reload must check cached main-addon releases")
+frames[1].callback(nil, "PLAYER_ENTERING_WORLD", false, true)
+assert(#output == 1 and #popups == 1, "Repeated reload events must not repeat a notice")
+
+installed, FlockSyncDB = "0.2.0", {}
+frames, output, popups = {}, {}, {}
+assert(loadstring or load)(UPDATE_NOTICES_SOURCE)("FlockSync", ns)
+ns.NoticeGuildAddonVersion("0.3.0")
+ns.NoticeGuildAddonVersion("0.4.0")
+assert(#output == 1 and #popups == 1 and popups[1]:find("guildmate", 1, true),
+    "A newer guildmate must produce one chat and popup notice")
 
 local realAddOns = C_AddOns
 local helperInstalled = "0.2.1-beta"

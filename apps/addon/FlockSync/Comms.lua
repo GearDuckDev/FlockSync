@@ -101,6 +101,7 @@ local function characterFingerprint(c)
     end
     return ns.Serialize({
         c.guid or "", c.name or "", c.realm or "", c.classId or 0, c.level or 0,
+        type(c.addonVersion) == "table" and c.addonVersion.version or "",
         c.mainCharacterGuid or "", c.mainCharacterName or "", c.isActive ~= false,
         r.primaryRole or "", r.offSpecEnabled == true, r.offSpecRole or "",
         gearItems, avail.timezone or "", sched, locks, profs, goals, att,

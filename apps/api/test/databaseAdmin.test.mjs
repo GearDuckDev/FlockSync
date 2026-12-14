@@ -167,13 +167,15 @@ test("admin backup, restore, folder setting, and wipe preserve safety", async ()
       guid: "post-wipe-main", name: "Pirani", realm: "Realm", classId: 1, level: 60,
       isActive: true,
       role: { primaryRole: "DPS", offSpecEnabled: false, updatedAt: freshSeenAt },
-      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt
+      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt,
+      addonVersion: { version: "1.5.0", updatedAt: wiped.body.databaseResetAt }
     };
     const linkedAlt = {
       guid: "post-wipe-alt", name: "Spoolmon", realm: "Realm", classId: 1, level: 60,
       mainCharacterGuid: main.guid, mainCharacterName: main.name, isActive: true,
       role: { primaryRole: "HEALER", offSpecEnabled: false, updatedAt: freshSeenAt },
-      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt
+      gear: { items: [], updatedAt: freshSeenAt }, lastSeenAt: freshSeenAt,
+      addonVersion: { version: "1.6.0", updatedAt: freshSeenAt }
     };
     const freshSync = await call("POST", "/api/sync", token, {
       addonVersion: "test", exportedAt: freshSeenAt, officerCharacter: main, characters: [linkedAlt]
@@ -183,6 +185,9 @@ test("admin backup, restore, folder setting, and wipe preserve safety", async ()
     assert.equal(freshRoster.status, 200);
     assert.equal(freshRoster.body.length, 2);
     assert.equal(freshRoster.body.find((character) => character.guid === linkedAlt.guid).mainCharacterGuid, main.guid);
+    assert.equal(freshRoster.body.find((character) => character.guid === main.guid).addonVersion, undefined);
+    assert.deepEqual(freshRoster.body.find((character) => character.guid === linkedAlt.guid).addonVersion,
+      linkedAlt.addonVersion);
   } finally {
     await stop();
     await rm(directory, { recursive: true, force: true });

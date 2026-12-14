@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: FlockSync
 ## Author: GearDuckDev
-## Version: 1.5.3
+## Version: 1.6.0
 ## SavedVariables: FlockSyncDB
 
 Config.lua
@@ -12,6 +12,7 @@ Core.lua
 KillListText.lua
 KillList.lua
 KillListActions.lua
+UpdatePopup.lua
 UpdateNotices.lua
 Cleanup.lua
 Serializer.lua
@@ -35,6 +36,7 @@ ItemSearch.lua
 Attunements.lua
 Scanner.lua
 Comms.lua
+VersionComms.lua
 SnapshotComms.lua
 Roster.lua
 KillListAuthority.lua

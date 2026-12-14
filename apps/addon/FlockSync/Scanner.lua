@@ -20,6 +20,7 @@ function ns.ScanPlayer(preserveGear, preserveLogoutGuild)
     end
 
     local timestamp = GetServerTime()
+    local addonVersion = ns.GetAddonVersion()
     local profile = ns.GetProfile()
     ns.RegisterAccountCharacter()
     if not preserveGear then
@@ -56,6 +57,8 @@ function ns.ScanPlayer(preserveGear, preserveLogoutGuild)
         mainCharacterName = profile.mainCharacterName,
         isActive = true,
         lastSeenAt = timestamp,
+        addonVersion = ns.AddonVersionAtLeast(addonVersion, addonVersion)
+            and { version = addonVersion, updatedAt = timestamp } or nil,
         role = {
             primaryRole = profile.role.primaryRole,
             offSpecEnabled = profile.role.offSpecEnabled,

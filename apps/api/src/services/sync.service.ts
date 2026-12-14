@@ -52,6 +52,8 @@ const toCharacterValues = (character: Character, officerUserId: string, now: num
   gearJson: JSON.stringify(character.gear.items),
   gearUpdatedAt: character.gear.updatedAt,
   lastSeenAt: character.lastSeenAt,
+  addonVersion: character.addonVersion?.version ?? null,
+  addonVersionUpdatedAt: character.addonVersion?.updatedAt ?? null,
   availabilityJson: JSON.stringify(character.availability ?? null),
   availabilityUpdatedAt: character.availability?.updatedAt ?? 0,
   lockoutsJson: JSON.stringify(character.lockouts ?? null),
@@ -66,7 +68,7 @@ const toCharacterValues = (character: Character, officerUserId: string, now: num
 });
 
 const freshCharacterAfterReset = (character: Character, resetAt: number): Character => {
-  const { availability, lockouts, professions, gearGoals, ...base } = character;
+  const { availability, lockouts, professions, gearGoals, addonVersion, ...base } = character;
   return {
     ...base,
     role: character.role.updatedAt > resetAt
@@ -78,6 +80,7 @@ const freshCharacterAfterReset = (character: Character, resetAt: number): Charac
     ...(lockouts?.updatedAt && lockouts.updatedAt > resetAt ? { lockouts } : {}),
     ...(professions?.updatedAt && professions.updatedAt > resetAt ? { professions } : {}),
     ...(gearGoals?.updatedAt && gearGoals.updatedAt > resetAt ? { gearGoals } : {}),
+    ...(addonVersion && addonVersion.updatedAt > resetAt ? { addonVersion } : {}),
     ...(character.attunements ? {
       attunements: character.attunements.filter((chain) => chain.updatedAt > resetAt)
     } : {})
@@ -138,6 +141,11 @@ export const processOfficerSync = async (
       }
 
       const updates: Partial<typeof characters.$inferInsert> = {};
+      if (character.addonVersion
+        && character.addonVersion.updatedAt > (existing.addonVersionUpdatedAt ?? -1)) {
+        updates.addonVersion = character.addonVersion.version;
+        updates.addonVersionUpdatedAt = character.addonVersion.updatedAt;
+      }
       if (character.role.updatedAt > existing.roleUpdatedAt) {
         updates.primaryRole = character.role.primaryRole;
         updates.offSpecEnabled = character.role.offSpecEnabled;

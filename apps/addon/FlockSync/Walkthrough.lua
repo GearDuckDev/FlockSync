@@ -72,6 +72,7 @@ local function finish()
     window:Hide()
     ns.BroadcastUpdate("FULL_SCAN")
     if ns.StartKillSync then ns.StartKillSync() end
+    if ns.StartVersionExchange then ns.StartVersionExchange() end
     print("FlockSync: Setup complete! Your character was shared with the guild. "
         .. "Use /fs for the FlockSync window, /fs options for settings, /fs help for commands.")
     if window.pages[5].openAfterFinish then ns.OpenOptions("availability") end

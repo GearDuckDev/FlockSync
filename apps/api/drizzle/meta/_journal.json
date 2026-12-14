@@ -134,6 +134,13 @@
       "when": 1796787430684,
       "tag": "0018_equal_invisible_woman",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797220394097,
+      "tag": "0019_character_addon_version",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import type { Character } from "@flocksync/shared-types";
 import {
   OfficerSyncPayloadSchema,
   GuildStateSchema,
@@ -17,6 +18,12 @@ import { KillSyncConflict } from "../services/killList.service.js";
 import { normalizeSyncRealms } from "../services/realmIdentity.js";
 import { LootAwardConflict, LootAwardResetConflict } from "../services/lootAwards.service.js";
 import { RaidGuildConflict } from "../services/raidGuild.service.js";
+
+const rosterForRole = (character: Character, role: string): Character => {
+  if (role === "ADMIN") return character;
+  const { addonVersion: _addonVersion, ...rest } = character;
+  return rest;
+};
 
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.get("/guild", { preHandler: app.authenticate }, async () => {
@@ -91,7 +98,8 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     if (!query.success) {
       return reply.code(400).send({ error: "Invalid roster query" });
     }
-    return listRoster(query.data.includeInactive === "true");
+    return listRoster(query.data.includeInactive === "true")
+      .map((character) => rosterForRole(character, request.user.role));
   });
 
   app.get<{ Params: { guid: string } }>("/roster/:guid/loot-links", {
@@ -122,6 +130,6 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     if (!updated) {
       return reply.code(404).send({ error: "Character not found" });
     }
-    return updated;
+    return rosterForRole(updated, request.user.role);
   });
 };

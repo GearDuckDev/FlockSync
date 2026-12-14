@@ -9,25 +9,27 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.5.2` (Release channel; candidate) |
-| Desktop | `1.2.1` (updated) |
-| API + web / server | `1.2.0` (unchanged) |
-| Main addon | `1.5.2` (updated) |
-| AppHelper | `1.0.0` (unchanged) |
-| Shared types | `1.2.0` (unchanged) |
+| Combined GitHub tag | `v1.6.0` (Release channel; candidate) |
+| Desktop | `1.3.0` (updated) |
+| API + web / server | `1.3.0` (updated) |
+| Main addon | `1.6.0` (updated) |
+| AppHelper | `1.0.1` (version-only refresh) |
+| Shared types | `1.3.0` (updated) |
 | Root package | `1.0.0` |
 
 ### Changes in this release
 
-- Preserve a verified collector guild identity when guild data is unavailable
-  during logout, and avoid treating empty loot-award queues as pending awards.
-- Existing 1.5.1 collectors should update the main addon and Desktop. AppHelper
-  and the server are unchanged. Preserve settings and SavedVariables.
-- The previous published combined release is `v1.5.1`. Prepare this release with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.5.2`.
+- Guildmates with the updated main addon exchange versions and warn an
+  out-of-date player in chat and in a combat-safe dismissible popup.
+- Administrators can show each character's last reported addon version on
+  the roster. Update the server before Desktop; preserve settings and data.
+- AppHelper is bumped to trigger Desktop's existing automatic update, without
+  changes to its functionality.
+- The previous published combined release is `v1.5.3`. Prepare this release with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.6.0`.
   Use the normal Release channel, not a GitHub prerelease.
-- The maintainer reported the logout sync test works. Real multiplayer rolls,
-  guild transport and raid-instance capture/recovery remain deferred.
+- The maintainer reported testing successful. Earlier multiplayer rolls and
+  raid-instance capture/recovery checks remain deferred.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
 
@@ -44,7 +46,7 @@ installed version with their own manifest entry, never with the bundle tag.
    from the repo root (replace the version for future releases):
 
    ```powershell
-   .\scripts\package-release.ps1 -ReleaseVersion 1.0.0
+   .\scripts\package-release.ps1 -ReleaseVersion 1.6.0
    ```
 
    This typechecks, builds API/web, packages desktop/addons/server, copies the
@@ -63,16 +65,16 @@ installed version with their own manifest entry, never with the bundle tag.
 
    ```powershell
    git push origin main
-   git tag -a v1.0.0 -m "FlockSync 1.0.0"
-   git push origin v1.0.0
+   git tag -a v1.6.0 -m "FlockSync 1.6.0"
+   git push origin v1.6.0
    ```
 
 6. On GitHub, open **Releases -> Draft a new release**:
-   - Tag: `v1.0.0`.
-   - Title: `FlockSync 1.0.0`.
+   - Tag: `v1.6.0`.
+   - Title: `FlockSync 1.6.0`.
    - Paste the combined changelog, download choices, and upgrade instructions.
    - Check **Set as a pre-release** for alpha/beta builds.
-     For `v1.0.0`, leave it **unchecked**; the maintainer requested the normal
+     For `v1.6.0`, leave it **unchecked**; the maintainer requested the normal
      Release channel. Publication still requires separate authorization.
    - Attach the six files below. Publish only after all uploads finish.
 7. The CurseForge workflow automatically publishes the main addon when the GitHub
@@ -87,8 +89,8 @@ installed version with their own manifest entry, never with the bundle tag.
 | File | Audience |
 | --- | --- |
 | `flocksync-release.json` | Required component version manifest; every release |
-| `FlockSync-Setup-1.0.0-x64.exe` | Windows installer |
-| `FlockSync-Portable-1.0.0-x64.exe` | Windows portable app |
+| `FlockSync-Setup-1.3.0-x64.exe` | Windows installer |
+| `FlockSync-Portable-1.3.0-x64.exe` | Windows portable app |
 | `FlockSync_Remote_Server_Deploy.zip` | Web/API Docker deployment source |
 | `FlockSync-Raider-Only.zip` | Main addon for guild members |
 | `FlockSync-Addon-Bundle.zip` | Main addon + AppHelper for officers |
@@ -305,11 +307,86 @@ app for uploads. Website role checks still run on every upload; local cached
 permissions are not an alternative to API authorization. Update the API before
 the desktop app and main addon; older API builds reject the new sync field.
 
-The addon checks its saved catalog once at initial character login and prints
-at most one chat notice. Reloads, zone changes, and metadata received during
-play do not announce updates. Stable installs ignore previews; beta installs
-see beta/stable; alpha installs see all three. Use CurseForge to manage preview
-downloads. Stale/no guild metadata does not guarantee an addon is current.
+The addon checks its saved catalog at character login and `/reload`. After setup,
+guildmates with the version-exchange feature also compare their installed TOC
+versions while online, including after a guildmate logs in later. A newer peer
+or saved catalog update causes one main-addon chat notice and an OK-dismissable
+popup per login or `/reload`. The chat notice is immediate; the popup waits
+until combat ends, and hides during combat if not yet acknowledged. A peer
+version is a hint, not proof that a published update exists. Existing older
+addons cannot show the peer notice until updated to include the feature.
+Stable installs ignore previews; beta installs see beta/stable; alpha installs
+see all three. Use CurseForge to check releases and manage preview downloads.
+No notice does not guarantee that the addon is current. AppHelper release
+notices remain separate chat-only notices on initial login.
+
+### Guild version notice candidate: in-game acceptance
+
+The candidate member ZIP is `release\FlockSync-Raider-Only.zip`; collectors can
+instead use `release\FlockSync-Addon-Bundle.zip`. These are local test builds,
+not published releases. Use two consenting test accounts in the same test
+guild, complete setup on both, and preserve their SavedVariables. Install this
+candidate on both clients with WoW closed. To simulate a future release, change
+only the installed test copy's main addon TOC version on one client to a higher
+stable version; do not edit the repository TOC or install over production data.
+
+1. Log in the lower-version character, then the higher-version character.
+   Expect one private FlockSync chat notice and one OK-dismissable popup on the
+   lower-version client only. Dismiss the popup and confirm it does not repeat.
+2. Log out both, then reverse the order. Expect the same notice after the
+   lower-version client joins. Repeated guild activity must not repeat it.
+   `/reload` the lower-version client while the newer one remains online;
+   expect one new chat notice and popup for that reload.
+3. In a safe test encounter, keep the lower-version character in combat while
+   the higher-version character logs in. Expect the chat notice immediately but
+   no popup until combat ends. If combat begins while an unacknowledged popup is
+   visible, expect it to hide and return after combat; OK must dismiss it.
+4. Optional: use a higher `-beta` TOC version on one client and a stable version
+   on the other. The stable client must not receive a preview notice.
+5. Log out, restore both test addon copies to their original versions, and
+   retain their SavedVariables. Report each login order, TOC versions, the
+   messages or errors observed, combat behavior, and any missing or repeated
+   notices.
+
+Real guild transport and Forever client behavior remain a release blocker
+until the maintainer reports these checks. Old addons without the new exchange
+cannot show its notice.
+
+### Character addon versions: candidate acceptance
+
+The admin roster checkbox shows each character's last reported main-addon
+version, or **unknown**. It is remembered in the current browser and does not
+prove that a character is online or current. Members and officers cannot view
+the field through the roster API. A newer report wins by its own server-time
+timestamp; older addons do not erase a known version.
+
+Use an isolated test server and test WoW accounts, never production data.
+Back up the test database before upgrading. Update the test server first using
+`release\FlockSync_Remote_Server_Deploy.zip`: older APIs reject the new
+per-character field. Then use either `release\FlockSync-Setup-1.3.0-x64.exe`
+or `release\FlockSync-Portable-1.3.0-x64.exe`, and the addon
+ZIPs named above. Complete setup, and have an updated collector receive a test
+member's character broadcast while both are online. Log out the collector and
+wait for Desktop sync. The server migration retains existing characters as
+unknown until a report arrives; an older Desktop or collector does not forward
+new reports.
+
+1. Sign in as an administrator on the test website. Check **Show last
+   reported addon versions** on the roster: expect the test character's TOC
+   version beside their name, and **unknown** for unreported characters.
+2. Reload the page and switch the checkbox off and on; expect the choice to
+   persist in that browser. Check both desktop-width and mobile-width layouts.
+3. Sign in as an officer and member. Neither should see the checkbox or version
+   information. Repeat after a collector sync and roster refresh.
+4. With two test characters reporting different versions, confirm each retains
+   its own version. An older or missing report must not erase a newer one.
+5. Stop the isolated test services and restore the test database/addon copies
+   if needed, preserving SavedVariables. Report versions, sync results, missing
+   or stale values, access-control failures, and any errors.
+
+In-game collection and end-to-end testing against Forever remain release
+blockers until reported by the maintainer. The candidate archives and local
+Desktop builds are not published releases; do not deploy them to production.
 
 ## Addon regression checks (development)
 

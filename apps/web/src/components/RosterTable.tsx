@@ -6,11 +6,13 @@ import { AliasHeaderRow } from './AliasHeaderRow';
 import { ClassBadge, OffSpec, RoleBadge, StatusBadge } from './Badges';
 import { AvailabilityBadge, LockoutBadges } from './TrackingBadges';
 import { Timestamp } from './Timestamp';
+import { AddonVersionBadge } from './AddonVersionBadge';
 
 interface Props {
   groups: RosterGroup[];
   aliases: Map<string, string>;
   canManage: boolean;
+  showAddonVersion: boolean;
   busyGuid: string | null;
   onSelect: (c: Character) => void;
   onToggle: (c: Character) => void;
@@ -25,12 +27,13 @@ interface RowProps extends Omit<Props, 'groups' | 'aliases' | 'onSaveAlias'> {
   orphan?: boolean;
 }
 
-const Row = ({ character: c, alt, orphan, canManage, busyGuid, onSelect, onToggle, onCreateTask, onPurge }: RowProps): React.JSX.Element => (
+const Row = ({ character: c, alt, orphan, canManage, showAddonVersion, busyGuid, onSelect, onToggle, onCreateTask, onPurge }: RowProps): React.JSX.Element => (
   <tr className={`border-t border-slate-800 hover:bg-slate-900 ${c.isActive ? '' : 'opacity-60'}`}>
     <td className="px-3 py-2">
       <button className={`flex items-center gap-2 text-left font-medium hover:underline ${alt ? 'pl-6' : ''}`} onClick={() => onSelect(c)}>
         {alt && <CornerDownRight size={14} className="text-slate-500" />}
         {c.name}
+        {showAddonVersion && <AddonVersionBadge character={c} />}
         {!alt && !orphan && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">Main</span>}
         {orphan && <span className="text-xs text-slate-500">(alt of {c.mainCharacterName ?? 'unknown'})</span>}
       </button>
