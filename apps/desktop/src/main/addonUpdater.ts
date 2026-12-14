@@ -1,10 +1,11 @@
 import { app, net } from 'electron';
+import { stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { compareReleaseVersions, ReleaseVersionSchema, type GitHubRelease } from '@flocksync/shared-types';
 import type { SyncLogEvent } from '../shared/ipc';
 import { loadStored } from './configStore';
 import { selectHelperAddonUpdate, type HelperAddonUpdate } from './addonReleaseSelection';
-import { HELPER_ADDON, inspectInstalledAddon, installAddonFromZip } from './addonInstaller';
+import { addonsDirFor, HELPER_ADDON, inspectInstalledAddon, installAddonFromZip } from './addonInstaller';
 import { isWowRunning } from './wowProcess';
 
 const STARTUP_DELAY_MS = 20_000;
@@ -67,24 +68,32 @@ const scheduleRetry = (): void => {
 
 const runCheck = async (opts: AddonUpdaterOptions, refresh: boolean): Promise<void> => {
   const stored = loadStored();
+  if (!stored.wowPath.trim()) throw new Error('Configure the WoW client path before installing an addon.');
   const installed = await inspectInstalledAddon(stored.wowPath, HELPER_ADDON);
-  if (installed.state === 'missing') return;
   if (installed.state === 'linked') {
     log('SUCCESS', `${HELPER_ADDON} is a linked folder (${installed.path}); automatic addon updates are skipped.`, `linked:${installed.path}`);
     return;
   }
-  const version = ReleaseVersionSchema.safeParse(installed.version ?? '');
-  if (!version.success) {
-    log('ERROR', `Cannot read the installed ${HELPER_ADDON} version; reinstall it from the addon bundle.`, `version:${installed.path}`);
-    return;
+  let version: string | null = null;
+  if (installed.state === 'installed') {
+    const parsed = ReleaseVersionSchema.safeParse(installed.version ?? '');
+    if (!parsed.success) {
+      log('ERROR', `Cannot read the installed ${HELPER_ADDON} version; reinstall it from the addon bundle.`, `version:${installed.path}`);
+      return;
+    }
+    version = parsed.data;
+  } else {
+    const addonsDir = addonsDirFor(stored.wowPath);
+    const addonsInfo = await stat(addonsDir);
+    if (!addonsInfo.isDirectory()) throw new Error(`The WoW AddOns path is not a directory: ${addonsDir}`);
   }
   // Retries reuse the verified download instead of re-querying GitHub (rate limits).
   let update = refresh ? null : downloaded?.update ?? null;
   if (!update) {
     const releases = await opts.getReleases(stored.githubRepo);
-    update = selectHelperAddonUpdate(releases, version.data, stored.updateChannel, stored.githubRepo);
+    update = selectHelperAddonUpdate(releases, version, stored.updateChannel, stored.githubRepo);
   }
-  if (!update || compareReleaseVersions(update.version, version.data) <= 0) {
+  if (!update || (version !== null && compareReleaseVersions(update.version, version) <= 0)) {
     downloaded = null;
     return;
   }
@@ -97,15 +106,20 @@ const runCheck = async (opts: AddonUpdaterOptions, refresh: boolean): Promise<vo
     return;
   }
   try {
-    await installAddonFromZip(stored.wowPath, downloaded.zip, HELPER_ADDON, update.version);
+    await installAddonFromZip(stored.wowPath, downloaded.zip, HELPER_ADDON, update.version, version === null ? 'install' : 'update');
   } catch (error) {
     // Usually files locked by a client we did not detect; try again shortly.
     scheduleRetry();
     throw error;
   }
   downloaded = null;
-  log('SUCCESS', `Updated ${HELPER_ADDON} ${version.data} -> ${update.version}. The previous copy is in FlockSync-Updates\\backup.`);
-  opts.notify('FlockSync addon updated', `${HELPER_ADDON} was updated to v${update.version}.`);
+  if (version === null) {
+    log('SUCCESS', `Installed ${HELPER_ADDON} ${update.version}.`);
+    opts.notify('FlockSync addon installed', `${HELPER_ADDON} was installed at v${update.version}.`);
+  } else {
+    log('SUCCESS', `Updated ${HELPER_ADDON} ${version} -> ${update.version}. The previous copy is in FlockSync-Updates\\backup.`);
+    opts.notify('FlockSync addon updated', `${HELPER_ADDON} was updated to v${update.version}.`);
+  }
 };
 
 /** Checks for, downloads, and installs a newer AppHelper. Concurrent calls share one run. */

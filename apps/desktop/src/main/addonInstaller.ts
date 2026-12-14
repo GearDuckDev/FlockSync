@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { normalizeClientRoot } from './discovery';
@@ -28,7 +28,7 @@ export const inspectInstalledAddon = async (wowPath: string, name: string): Prom
     const info = await lstat(path);
     // Node reports Windows junctions as symbolic links; developer links must never be replaced.
     if (info.isSymbolicLink()) return { state: 'linked', path };
-    if (!info.isDirectory()) return { state: 'missing' };
+    if (!info.isDirectory()) throw new Error(`${path} is not an addon folder.`);
   } catch (error) {
     if (isMissing(error)) return { state: 'missing' };
     throw error;
@@ -77,12 +77,16 @@ const extractAddon = async (zip: Buffer, name: string, staging: string): Promise
 };
 
 /**
- * Replaces an installed, non-linked addon folder with the archive copy.
- * The previous folder is kept in FlockSync-Updates\backup and restored if the swap fails.
+ * Installs a missing addon or replaces an installed, non-linked addon folder.
+ * The previous folder is kept in FlockSync-Updates\backup and restored if an update fails.
  */
 export const installAddonFromZip = async (
-  wowPath: string, zip: Buffer, name: string, expectedVersion: string,
+  wowPath: string, zip: Buffer, name: string, expectedVersion: string, mode: 'install' | 'update',
 ): Promise<void> => {
+  if (!wowPath.trim()) throw new Error('Configure the WoW client path before installing an addon.');
+  const addonsDir = addonsDirFor(wowPath);
+  const addonsInfo = await stat(addonsDir);
+  if (!addonsInfo.isDirectory()) throw new Error(`The WoW AddOns path is not a directory: ${addonsDir}`);
   const workDir = join(normalizeClientRoot(wowPath), UPDATE_WORK_DIR);
   const staging = join(workDir, `staging-${randomUUID()}`);
   const backupRoot = join(workDir, 'backup');
@@ -96,6 +100,11 @@ export const installAddonFromZip = async (
       throw new Error(`Archive ${name} version ${stagedVersion ?? 'unknown'} does not match release ${expectedVersion}.`);
     }
     const installed = await inspectInstalledAddon(wowPath, name);
+    if (mode === 'install') {
+      if (installed.state !== 'missing') throw new Error(`${name} already exists; installation was cancelled.`);
+      await rename(staged, join(addonsDir, name));
+      return;
+    }
     if (installed.state !== 'installed') throw new Error(`${name} is no longer a regular installed folder.`);
     await rm(backup, { recursive: true, force: true });
     await mkdir(backupRoot, { recursive: true });

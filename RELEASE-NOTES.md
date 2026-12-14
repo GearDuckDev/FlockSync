@@ -21,20 +21,27 @@
 - AppHelper **1.0.1** is a version-only refresh so Desktop can update existing
   installations automatically. It does not add new helper functionality.
 
+### Easier collector setup
+- Desktop now automatically installs a missing AppHelper as well as updating an
+  existing one. Set the WoW path to a client with an existing `Interface\AddOns`
+  folder. Desktop verifies the published download and waits until WoW closes.
+- Desktop preserves a backup when updating an existing helper and skips linked
+  development folders. It does not install or update the main addon.
+
 ### Upgrade instructions
 1. **Update the server first.** Back up the database, verify backup storage,
    preserve the deployed configuration and data, and follow
    [DEPLOYMENT.md](https://github.com/GearDuckDev/FlockSync/blob/main/DEPLOYMENT.md)
    using the guarded server updater. Older APIs reject the new character-version
    field from the updated Desktop client.
-2. Update collectors to Desktop **1.3.0**, choosing the installer or portable
+2. Update collectors to Desktop **1.4.0**, choosing the installer or portable
    download. Preserve the existing WoW path and Desktop settings.
 3. Exit WoW and update the main addon to **1.6.0** using CurseForge, the raider
    ZIP, or the collector bundle. Preserve SavedVariables. Every member needs
    the updated main addon to report a version or receive peer warnings.
 4. Collectors also need AppHelper **1.0.1**. The updated Desktop can install
-   it automatically after WoW closes, or it can be installed from the collector
-   bundle. Desktop skips linked development folders.
+   or update it automatically after WoW closes and the release is available, or
+   it can be installed from the collector bundle. Desktop skips linked folders.
 5. Log into the guild character and let the collector receive broadcasts;
    log out and allow Desktop to sync, then refresh the website. Sync each WoW
    account folder separately. Returned helper data loads on the next login.
@@ -55,8 +62,8 @@ not transfer. Full-name entries and entries from 1.2.0 or earlier are unaffected
   Desktop, AppHelper, or website account required.
 - **FlockSync-Addon-Bundle.zip:** updated main addon and refreshed AppHelper
   for collectors.
-- **FlockSync-Setup-1.3.0-x64.exe:** updated Windows collector installer.
-- **FlockSync-Portable-1.3.0-x64.exe:** updated portable alternative; choose
+- **FlockSync-Setup-1.4.0-x64.exe:** updated Windows collector installer.
+- **FlockSync-Portable-1.4.0-x64.exe:** updated portable alternative; choose
   one Desktop download, not both.
 - **FlockSync_Remote_Server_Deploy.zip:** updated server source and deployment
   tools; it is not a prebuilt Docker image.
@@ -70,7 +77,7 @@ login. Members need only the main addon.
 | Component | Version | Status |
 | --- | --- | --- |
 | Main addon | **1.6.0** | Updated |
-| Desktop | **1.3.0** | Updated |
+| Desktop | **1.4.0** | Updated |
 | AppHelper | **1.0.1** | Updated version; functionality unchanged |
 | API/web | **1.3.0** | Updated |
 | Shared types | **1.3.0** | Updated |
@@ -84,15 +91,16 @@ main addon as **1.6.0** on the matching channel; avoid duplicate manual uploads.
 ---
 
 ### Maintainer / next-agent handoff
-The maintainer reported testing successful for the recent changes; detailed
-scenario results were not provided. The addon Lua suite, API production and
+The maintainer reported testing successful for the recent changes, including
+missing-helper installation; detailed scenario results were not provided.
+The addon Lua suite, API production and
 update suites, focused Desktop updater/parser tests, workspace typecheck, and
 the release packager passed. The six local artifacts, component versions, ZIP
 source contents, and Desktop bundle were verified. Windows binaries are unsigned.
 The roster checkbox was also checked in a browser using fictional data.
 
-`v1.5.3` is published. `v1.6.0` is a local candidate; no commit, push, tag,
-publication, or deployment is authorized by preparation alone. Recheck source,
+`v1.5.3` is published. `v1.6.0` is a local candidate; preparation alone does
+not authorize a push, tag, publication, or deployment. Recheck source,
 manifest, archive contents, and publication state before publishing. Never
 reuse an existing tag or assume artifacts are fresh.
 

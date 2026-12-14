@@ -81,19 +81,23 @@ test('helper selection requires a newer manifest version and a GitHub SHA-256 di
   });
   assert.equal(selectHelperAddonUpdate(releases, '1.1.0', 'release', 'Tests/Addon'), null);
   assert.equal(selectHelperAddonUpdate([release('v1.2.0', '1.1.0', null)], '1.0.0', 'release', 'Tests/Addon'), null);
+  assert.equal(selectHelperAddonUpdate(releases, null, 'release', 'Tests/Addon')?.version, '1.1.0');
+  assert.equal(selectHelperAddonUpdate([release('v1.2.0', '0.0.0-alpha', digest)], null, 'alpha', 'Tests/Addon')?.version, '0.0.0-alpha');
+  assert.equal(selectHelperAddonUpdate([release('v1.2.0', '0.0.0-alpha', digest)], null, 'release', 'Tests/Addon'), null);
 });
 
 test('installer swaps only the helper folder, keeps a backup, and rejects unsafe or mismatched archives', async () => {
   const { root, helper } = await setupClient('install', '1.0.0');
   try {
-    await assert.rejects(installAddonFromZip(root, bundle('1.0.5'), HELPER_ADDON, '1.1.0'), /does not match/);
+    await assert.rejects(installAddonFromZip(root, bundle('1.0.5'), HELPER_ADDON, '1.1.0', 'update'), /does not match/);
     await assert.rejects(
-      installAddonFromZip(root, bundle('1.1.0', { [`${HELPER_ADDON}/../Evil.lua`]: 'x' }), HELPER_ADDON, '1.1.0'),
+      installAddonFromZip(root, bundle('1.1.0', { [`${HELPER_ADDON}/../Evil.lua`]: 'x' }), HELPER_ADDON, '1.1.0', 'update'),
       /Unsafe archive path/,
     );
     assert.equal(await readFile(join(helper, 'Old.lua'), 'utf8'), '-- old');
 
-    await installAddonFromZip(root, bundle('1.1.0'), HELPER_ADDON, '1.1.0');
+    await assert.rejects(installAddonFromZip(root, bundle('1.1.0'), HELPER_ADDON, '1.1.0', 'install'), /already exists/);
+    await installAddonFromZip(root, bundle('1.1.0'), HELPER_ADDON, '1.1.0', 'update');
     assert.deepEqual(await inspectInstalledAddon(root, HELPER_ADDON), { state: 'installed', path: helper, version: '1.1.0' });
     await assert.rejects(stat(join(helper, 'Old.lua')));
     await assert.rejects(stat(join(root, 'Interface', 'AddOns', 'FlockSync')));
@@ -102,6 +106,79 @@ test('installer swaps only the helper folder, keeps a backup, and rejects unsafe
     assert.equal(await readFile(join(backup, 'Old.lua'), 'utf8'), '-- old');
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('missing helper is verified and installed only after WoW closes', async () => {
+  const root = join(fixtureRoot, 'missing');
+  const addons = join(root, 'Interface', 'AddOns');
+  const helper = join(addons, HELPER_ADDON);
+  const logs: SyncLogEvent[] = [];
+  const notices: string[] = [];
+  const zip = bundle('1.2.0');
+  let downloadAvailable = false;
+  let wowRunning = true;
+  await mkdir(join(addons, 'FlockSync'), { recursive: true });
+  await writeFile(join(addons, 'FlockSync', 'Main.lua'), '-- main');
+  setFetchImplementation(async () => downloadAvailable
+    ? new Response(new Uint8Array(zip))
+    : new Response(null, { status: 503 }));
+  try {
+    updateStored({ wowPath: root, updateChannel: 'release', githubRepo: 'Tests/Addon' });
+    startAddonUpdater({
+      getReleases: async () => [release('v1.2.0', '1.2.0', `sha256:${sha(zip)}`)],
+      onLog: (event) => logs.push(event),
+      notify: (title) => notices.push(title),
+      isWowRunning: async () => wowRunning,
+    });
+
+    await checkHelperAddonUpdate();
+    assert.match(logs.at(-1)?.message ?? '', /HTTP 503/);
+    assert.equal((await inspectInstalledAddon(root, HELPER_ADDON)).state, 'missing');
+    downloadAvailable = true;
+    await checkHelperAddonUpdate();
+    assert.match(logs.at(-1)?.message ?? '', /after World of Warcraft closes/);
+    assert.equal((await inspectInstalledAddon(root, HELPER_ADDON)).state, 'missing');
+    wowRunning = false;
+    await checkHelperAddonUpdate(false);
+    assert.equal(await readFile(join(helper, 'Core.lua'), 'utf8'), '-- helper 1.2.0');
+    assert.equal(await readFile(join(addons, 'FlockSync', 'Main.lua'), 'utf8'), '-- main');
+    assert.deepEqual(notices, ['FlockSync addon installed']);
+    await checkHelperAddonUpdate();
+    assert.deepEqual(notices, ['FlockSync addon installed']);
+  } finally {
+    stopAddonUpdater();
+    resetFetchImplementation();
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test('missing or invalid AddOns paths and existing non-folder helpers are not replaced', async () => {
+  const root = join(fixtureRoot, 'invalid');
+  const addons = join(root, 'Interface', 'AddOns');
+  const logs: SyncLogEvent[] = [];
+  let requests = 0;
+  try {
+    updateStored({ wowPath: root, updateChannel: 'release', githubRepo: 'Tests/Addon' });
+    startAddonUpdater({
+      getReleases: async () => { requests++; return []; },
+      onLog: (event) => logs.push(event),
+      notify: () => {},
+    });
+    await checkHelperAddonUpdate();
+    assert.match(logs.at(-1)?.message ?? '', /failed/);
+    assert.equal(requests, 0);
+    await assert.rejects(stat(root));
+
+    await mkdir(addons, { recursive: true });
+    await writeFile(join(addons, HELPER_ADDON), 'keep');
+    await checkHelperAddonUpdate();
+    assert.match(logs.at(-1)?.message ?? '', /not an addon folder/);
+    assert.equal(await readFile(join(addons, HELPER_ADDON), 'utf8'), 'keep');
+    assert.equal(requests, 0);
+  } finally {
+    stopAddonUpdater();
+    await rm(fixtureRoot, { recursive: true, force: true });
   }
 });
 

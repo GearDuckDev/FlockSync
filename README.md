@@ -62,11 +62,11 @@ to broadcast their character data. The guild needs an active collector and a
 configured server for dashboard and server-returned information.
 
 There is **one main addon**, not separate member/officer editions. CurseForge
-updates the main addon only. Officers using CurseForge can extract just
-`FlockSync_AppHelper` from the GitHub bundle alongside their managed installation.
-After that, the desktop app keeps AppHelper updated automatically: it waits
-until WoW is closed, verifies the official download, keeps a backup in
-`FlockSync-Updates\backup`, and skips linked development folders.
+updates the main addon only. With a valid WoW path, the desktop app can install
+a missing `FlockSync_AppHelper` from the published GitHub bundle and keep it
+updated automatically. It waits until WoW is closed, verifies the download,
+keeps a backup of an existing helper in `FlockSync-Updates\backup`, and skips
+linked development folders. The main addon is not installed or updated by Desktop.
 
 ## What you can do
 

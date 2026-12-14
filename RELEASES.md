@@ -10,7 +10,7 @@ installed version with their own manifest entry, never with the bundle tag.
 | Item | Version |
 | --- | --- |
 | Combined GitHub tag | `v1.6.0` (Release channel; candidate) |
-| Desktop | `1.3.0` (updated) |
+| Desktop | `1.4.0` (updated) |
 | API + web / server | `1.3.0` (updated) |
 | Main addon | `1.6.0` (updated) |
 | AppHelper | `1.0.1` (version-only refresh) |
@@ -23,12 +23,15 @@ installed version with their own manifest entry, never with the bundle tag.
   out-of-date player in chat and in a combat-safe dismissible popup.
 - Administrators can show each character's last reported addon version on
   the roster. Update the server before Desktop; preserve settings and data.
+- Desktop installs a missing AppHelper and updates an existing one after WoW
+  closes, without changing the main addon.
 - AppHelper is bumped to trigger Desktop's existing automatic update, without
   changes to its functionality.
 - The previous published combined release is `v1.5.3`. Prepare this release with
   `.\scripts\package-release.ps1 -ReleaseVersion 1.6.0`.
   Use the normal Release channel, not a GitHub prerelease.
-- The maintainer reported testing successful. Earlier multiplayer rolls and
+- The maintainer reported testing successful, including missing-helper
+  installation. Earlier multiplayer rolls and
   raid-instance capture/recovery checks remain deferred.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
@@ -89,8 +92,8 @@ installed version with their own manifest entry, never with the bundle tag.
 | File | Audience |
 | --- | --- |
 | `flocksync-release.json` | Required component version manifest; every release |
-| `FlockSync-Setup-1.3.0-x64.exe` | Windows installer |
-| `FlockSync-Portable-1.3.0-x64.exe` | Windows portable app |
+| `FlockSync-Setup-1.4.0-x64.exe` | Windows installer |
+| `FlockSync-Portable-1.4.0-x64.exe` | Windows portable app |
 | `FlockSync_Remote_Server_Deploy.zip` | Web/API Docker deployment source |
 | `FlockSync-Raider-Only.zip` | Main addon for guild members |
 | `FlockSync-Addon-Bundle.zip` | Main addon + AppHelper for officers |
@@ -363,8 +366,8 @@ timestamp; older addons do not erase a known version.
 Use an isolated test server and test WoW accounts, never production data.
 Back up the test database before upgrading. Update the test server first using
 `release\FlockSync_Remote_Server_Deploy.zip`: older APIs reject the new
-per-character field. Then use either `release\FlockSync-Setup-1.3.0-x64.exe`
-or `release\FlockSync-Portable-1.3.0-x64.exe`, and the addon
+per-character field. Then use either `release\FlockSync-Setup-1.4.0-x64.exe`
+or `release\FlockSync-Portable-1.4.0-x64.exe`, and the addon
 ZIPs named above. Complete setup, and have an updated collector receive a test
 member's character broadcast while both are online. Log out the collector and
 wait for Desktop sync. The server migration retains existing characters as
@@ -527,7 +530,13 @@ Use a test client copy (not a linked development folder) and back up its
    `FlockSync` folder must be unchanged.
 3. With a junction/symlinked AppHelper folder, Desktop must log that automatic
    updates are skipped and leave the link and its target untouched.
-4. Restore the backed-up folder and Desktop WoW path afterwards.
+4. With WoW closed, remove the helper from the test copy. Start the test
+   client, then Desktop. Confirm the helper is not installed until the client
+   closes, then appears with the published helper version within about a
+   minute. Check the main addon and SavedVariables remain untouched.
+5. Point Desktop at a nonexistent client path and confirm it logs an error
+   without creating an AddOns folder. Restore the backed-up folder and Desktop
+   WoW path afterwards.
 
 This is a candidate check, not release acceptance. Use a disposable test guild,
 test server and test WoW account. Back up the account's SavedVariables first;
