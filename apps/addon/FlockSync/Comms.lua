@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 local PREFIX = "FLOCKSYNC"
-local SEND_INTERVAL = 0.5
+local SEND_INTERVAL = 1
 local GUILD_RETRY_DELAY = 2
 local GUILD_RETRY_LIMIT = 15
 local HEARTBEAT_INTERVAL = 600
@@ -235,7 +235,11 @@ local function handleAddonMessage(_, _, prefix, chunk, _, sender)
     if prefix ~= PREFIX or not canAggregate() or not ns.CurrentGuildName() then
         return
     end
-    local payload = ns.ReassembleChunk(chunk, sender)
+    local _, _, total = ns.PeekChunkHeader(chunk)
+    if not total then
+        return
+    end
+    local payload = ns.ReassembleChunk(chunk, sender, math.max(90, total * SEND_INTERVAL + 30))
     if not payload then
         return
     end

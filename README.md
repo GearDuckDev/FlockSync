@@ -335,7 +335,8 @@ hides it; old Windows startup entries are rewritten without that argument.
    to capture recipes, and keep the addon enabled while playing.
 4. Use `/fs` for shared information. Your guild's collector must receive your
    broadcasts before uploading them; your own `/reload` does not save another
-   player's collected copy.
+   player's collected copy. Larger broadcasts can take several minutes, so
+   keep both characters online before the collector logs out and syncs.
 
 ## Officer / collector setup
 1. Install both addon folders from the officer bundle. Preserve SavedVariables

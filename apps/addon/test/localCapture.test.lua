@@ -1,5 +1,5 @@
 local ns = {}
-local frames, timers, messages, tickers = {}, {}, {}, {}
+local frames, timers, messages, tickers, timerDelays = {}, {}, {}, {}, {}
 local now, pants, officer, guilded, onboarded = 100, true, false, false, true
 local guildNameAvailable = true
 local playerGuid = "Player-1-Test"
@@ -49,9 +49,12 @@ function GetInventoryItemTexture(_, slot)
     if slot == 7 and pants then return "test-pants-texture" end
 end
 C_Timer = {
-    After = function(_, callback) timers[#timers + 1] = callback end,
-    NewTicker = function(_, callback)
-        local t = { callback = callback, cancelled = false }
+    After = function(delay, callback)
+        timers[#timers + 1] = callback
+        timerDelays[#timerDelays + 1] = delay
+    end,
+    NewTicker = function(interval, callback)
+        local t = { callback = callback, cancelled = false, interval = interval }
         function t:Cancel() self.cancelled = true end
         tickers[#tickers + 1] = t
         return t
@@ -186,6 +189,19 @@ assert(FlockSyncDB.characters.Other == nil, "Non-officers must not aggregate oth
 officer = true
 for _, chunk in ipairs(chunks) do fire("CHAT_MSG_ADDON", "FLOCKSYNC", chunk, "GUILD", "Other") end
 assert(FlockSyncDB.characters.Other.lastSeenAt == 201, "Officers must still aggregate guild broadcasts")
+local recipes = {}
+for i = 1, 5000 do recipes[i] = i end
+local largeRemote = {
+    guid = "LargeRemote", name = "Large Remote", lastSeenAt = 201,
+    professions = { updatedAt = 201, primary = { { name = "Test", recipes = recipes } } },
+}
+local _, largeChunks = ns.ChunkPayload(ns.Serialize({ updateType = "CHARACTER", data = largeRemote, guild = "Guild" }))
+assert(#largeChunks > 90, "The test payload must take longer than the old reassembly window")
+fire("CHAT_MSG_ADDON", "FLOCKSYNC", largeChunks[1], "GUILD", "Large Remote")
+assert(timerDelays[#timerDelays] >= #largeChunks + 30,
+    "Collectors must allow enough time for a large paced character broadcast")
+for i = 2, #largeChunks do fire("CHAT_MSG_ADDON", "FLOCKSYNC", largeChunks[i], "GUILD", "Large Remote") end
+assert(FlockSyncDB.characters.LargeRemote, "Collectors must reconstruct large character broadcasts")
 load("Officer")
 FlockSyncHelperDB = {
     isAuthorizedOfficer = true,
@@ -239,6 +255,7 @@ for step = 1, 7 do
     ns.GetProfile().role.updatedAt = now
     ns.PublishLocalScan()
 end
+assert(tickers[#tickers].interval >= 1, "Character chunks must be spaced at least one second apart")
 drainTickers()
 local reassembledCount = 0
 local lastRole

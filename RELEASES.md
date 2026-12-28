@@ -9,29 +9,24 @@ installed version with their own manifest entry, never with the bundle tag.
 
 | Item | Version |
 | --- | --- |
-| Combined GitHub tag | `v1.6.0` (Release channel; candidate) |
-| Desktop | `1.4.0` (updated) |
-| API + web / server | `1.3.0` (updated) |
-| Main addon | `1.6.0` (updated) |
-| AppHelper | `1.0.1` (version-only refresh) |
-| Shared types | `1.3.0` (updated) |
-| Root package | `1.0.0` |
+| Combined GitHub tag | `v1.6.1` (Release channel; candidate) |
+| Desktop | `1.4.0` (unchanged) |
+| API + web / server | `1.3.0` (unchanged) |
+| Main addon | `1.6.1` (updated) |
+| AppHelper | `1.0.1` (unchanged) |
+| Shared types | `1.3.0` (unchanged) |
+| Root package | `1.0.0` (unchanged) |
 
 ### Changes in this release
 
-- Guildmates with the updated main addon exchange versions and warn an
-  out-of-date player in chat and in a combat-safe dismissible popup.
-- Administrators can show each character's last reported addon version on
-  the roster. Update the server before Desktop; preserve settings and data.
-- Desktop installs a missing AppHelper and updates an existing one after WoW
-  closes, without changing the main addon.
-- AppHelper is bumped to trigger Desktop's existing automatic update, without
-  changes to its functionality.
-- The previous published combined release is `v1.5.3`. Prepare this release with
-  `.\scripts\package-release.ps1 -ReleaseVersion 1.6.0`.
+- Character broadcasts are paced more slowly to reduce dropped message parts;
+  collectors allow longer for large character updates to arrive.
+- Both guild members and collectors should update the main addon. Desktop,
+  AppHelper, and the server are unchanged from `v1.6.0`.
+- The previous published combined release is `v1.6.0`. Prepare this release with
+  `.\scripts\package-release.ps1 -ReleaseVersion 1.6.1`.
   Use the normal Release channel, not a GitHub prerelease.
-- The maintainer reported testing successful, including missing-helper
-  installation. Earlier multiplayer rolls and
+- The maintainer reported member syncing works with the candidate fix. Earlier multiplayer rolls and
   raid-instance capture/recovery checks remain deferred.
 - See [RELEASE-NOTES.md](./RELEASE-NOTES.md) for upgrade instructions and
   [SERVER-OPERATIONS.md](./SERVER-OPERATIONS.md) for portable maintenance guidance.
@@ -49,7 +44,7 @@ installed version with their own manifest entry, never with the bundle tag.
    from the repo root (replace the version for future releases):
 
    ```powershell
-   .\scripts\package-release.ps1 -ReleaseVersion 1.6.0
+   .\scripts\package-release.ps1 -ReleaseVersion 1.6.1
    ```
 
    This typechecks, builds API/web, packages desktop/addons/server, copies the
@@ -68,16 +63,16 @@ installed version with their own manifest entry, never with the bundle tag.
 
    ```powershell
    git push origin main
-   git tag -a v1.6.0 -m "FlockSync 1.6.0"
-   git push origin v1.6.0
+   git tag -a v1.6.1 -m "FlockSync 1.6.1"
+   git push origin v1.6.1
    ```
 
 6. On GitHub, open **Releases -> Draft a new release**:
-   - Tag: `v1.6.0`.
-   - Title: `FlockSync 1.6.0`.
+   - Tag: `v1.6.1`.
+   - Title: `FlockSync 1.6.1`.
    - Paste the combined changelog, download choices, and upgrade instructions.
    - Check **Set as a pre-release** for alpha/beta builds.
-     For `v1.6.0`, leave it **unchecked**; the maintainer requested the normal
+     For `v1.6.1`, leave it **unchecked**; the maintainer requested the normal
      Release channel. Publication still requires separate authorization.
    - Attach the six files below. Publish only after all uploads finish.
 7. The CurseForge workflow automatically publishes the main addon when the GitHub
